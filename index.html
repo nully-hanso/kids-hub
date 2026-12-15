@@ -51,21 +51,21 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dial { width: 48px; height: 48px; flex: none; }
 .parent { font-size: 18px; color: var(--dim); padding: 12px 4px 12px 22px; }
 
-/* 추천 세 개: 왼쪽 큰 이어하기, 오른쪽 작은 둘 */
-.picks { display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: 1fr 1fr; gap: 28px 36px; min-height: 0; }
-.pick { display: grid; min-height: 0; }
-.pick.lead { grid-row: 1 / 3; grid-template-rows: 1fr auto; gap: 18px; }
-.pick.side { grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: end; }
-.art { position: relative; overflow: hidden; border-radius: var(--r); background: var(--bg2, var(--well)); min-height: 0; height: 100%; }
-.art > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.side .art { height: 100%; }
-.txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.why { font-size: 19px; color: var(--dim); }
-/* 손글씨 이름: 높이로 크기를 정함 */
-.name { display: block; height: 30px; width: auto; max-width: 100%; align-self: flex-start; flex: none; }
-.side .name { height: 40px; }
-.lead .name { height: 60px; margin-bottom: 4px; }
-.mini .name { height: 28px; }
+/* 추천 세 개: 왼쪽 큰 포스터, 오른쪽 가로 포스터 둘. 이름은 포스터 안 손글씨, 안내는 글꼴 */
+.picks { display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: 1fr 1fr; gap: 22px 32px; min-height: 0; }
+.pick { display: grid; grid-template-rows: 1fr auto; gap: 10px; min-height: 0; }
+.pick.lead { grid-row: 1 / 3; gap: 14px; }
+.poster { position: relative; overflow: hidden; border-radius: var(--r); background: var(--well); min-height: 0; height: 100%; }
+.poster > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+/* 손글씨 제목: 포스터 왼쪽 아래 빈자리에 */
+.poster .name { position: absolute; left: 5%; bottom: 7%; height: 15%; width: auto; max-width: 80%; color: var(--title, var(--ink)); filter: drop-shadow(0 2px 6px rgba(10, 14, 28, .55)); }
+.poster.light .name { --title: #1F2430; filter: drop-shadow(0 1px 8px rgba(255, 248, 235, .8)); }
+.lead .poster .name { height: 13%; }
+.why { font-size: 20px; color: var(--dim); padding-left: 4px; }
+.lead .why { font-size: 22px; }
+/* 누르면 포스터가 살짝 눌림 */
+.poster { transition: transform .22s cubic-bezier(.2,.9,.3,1), filter .22s; }
+.pick:active .poster, .mini:active .poster { transform: scale(.97); filter: brightness(.94); }
 .go {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   background: var(--ink); color: var(--bg); border-radius: 999px;
@@ -74,22 +74,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 }
 .go svg { width: 18px; height: 18px; }
 .go:active { transform: scale(.96); }
-/* 누르면 그림이 살짝 눌림 */
-.pick .art, .mini .art { transition: transform .22s cubic-bezier(.2,.9,.3,1), filter .22s; }
-.pick:active .art, .mini:active .art { transform: scale(.97); filter: brightness(.94); }
 
-/* 다른 놀이 */
-.more { display: flex; align-items: center; gap: 30px; }
-.mini { display: flex; align-items: center; gap: 14px; font-size: 22px; }
-.mini .art { width: 104px; height: 72px; border-radius: 14px; }
-
-/* 영어TV 무대 그림 (각 앱의 색은 그림에서만) */
-.stage { --bg2: #2a1f4f; }
-.stage .cur { position: absolute; top: 0; height: 100%; width: auto; }
-.stage .cur.l { left: -2%; } .stage .cur.r { right: -2%; }
-.stage .val { position: absolute; left: 0; right: 0; top: 0; height: 22%; background: url(img/tv-valance.webp) repeat-x left top / auto 100%; }
-.mz { position: absolute; inset: 12%; width: 76%; height: 76%; }
-.contain > img:first-child { object-fit: contain; padding: 6%; }
+/* 다른 놀이: 작은 가로 포스터 */
+.more { display: flex; align-items: center; gap: 20px; }
+#more { flex: 1; }
+.mini { display: block; }
+.txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mini .poster { width: 196px; height: 110px; border-radius: 14px; }
+.mini .poster .name { height: 22%; bottom: 9%; }
 
 /* 시간 규칙 화면: 본문 자리를 같은 바탕으로 덮음. 머리줄 시계는 그대로 */
 .cover { grid-row: 2 / 4; display: grid; place-items: center; text-align: center; }
@@ -108,7 +100,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .btns .go { margin: 0; height: 68px; font-size: 26px; padding: 0 36px 2px; }
 .btns .plain { height: 68px; font-size: 24px; padding: 0 30px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); }
 .story { display: flex; align-items: center; gap: 22px; text-align: left; }
-.story .art { width: 240px; height: 135px; }
+.story .poster { width: 240px; height: 135px; flex: none; }
 .sname { font-size: 30px; }
 
 /* 시안에서만: iOS 시스템 띠 그려 보기 + 상태 바꾸기 */
@@ -130,17 +122,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   .time { font-size: 16px; gap: 6px; } .time b { font-size: 20px; }
   .dial { width: 32px; height: 32px; }
   .parent { padding: 10px 0 10px 4px; font-size: 14px; }
-  .picks { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 22px 16px; }
-  .pick.lead { grid-column: 1 / -1; grid-row: auto; }
-  .lead .art { height: auto; aspect-ratio: 3 / 2; }
-  .pick.side { grid-template-columns: 1fr; gap: 10px; align-items: start; }
-  .side .art { height: auto; aspect-ratio: 4 / 3; }
-  .lead .name { height: 44px; } .side .name { height: 30px; }
-  .more { flex-wrap: wrap; gap: 14px 22px; }
+  .picks { grid-template-columns: 1fr; grid-template-rows: none; gap: 20px; }
+  .pick.lead { grid-row: auto; }
+  .poster { height: auto; aspect-ratio: 16 / 9; }
+  .why { font-size: 17px; } .lead .why { font-size: 18px; }
+  .more { flex-wrap: wrap; gap: 12px; } .mini { flex: 1 1 40%; } .mini .poster { width: 100%; height: auto; }
   .cover { min-height: 60svh; }
   .sheet h2 { font-size: 32px; } .btns { flex-direction: column; } .story { flex-direction: column; text-align: center; }
 }
-@media (prefers-reduced-motion: reduce) { .go, .pick .art, .mini .art { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .go, .poster { transition: none; } }
 </style>
 </head>
 <body>
@@ -168,19 +158,20 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 <nav class="dev" id="dev" aria-label="시안 화면 바꾸기"></nav>
 
 <script src="titles.js"></script>
-<script src="shared/title-splash.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PLAY = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3.2v11.6c0 .7.8 1.1 1.4.7l8.6-5.8a.85.85 0 0 0 0-1.4L6.4 2.5C5.8 2.1 5 2.5 5 3.2z" fill="currentColor"/></svg>`;
-const STAGE = inner => `<div class="art stage"><img src="img/poster-tv-sky.webp" alt="">${inner}
-  <img class="cur l" src="img/tv-curtain-left.webp" alt=""><img class="cur r" src="img/tv-curtain-right.webp" alt=""><div class="val"></div></div>`;
+// 손글씨 이름(titles.js)을 그대로 그린 SVG
+const title = id => { const t = TITLES[id]; return `<svg class="name" viewBox="0 0 ${t.w} ${t.h}" aria-hidden="true">${t.strokes.map(k => `<path d="${k.d}" fill="currentColor"/>`).join("")}</svg>`; };
+// 포스터 = Flow 그림 + 왼쪽 아래 손글씨 제목. light: 밝은 그림이라 제목을 남색으로
+const poster = (id, light) => `<div class="poster${light ? " light" : ""}"><img src="img/posters/${id}.webp" alt="">${title(APPS[id].title)}</div>`;
 
 const APPS = {
-  chess:   { name: "신중한 체스", title: "chess",   resumes: true, art: () => `<div class="art"><img src="img/poster-chess.webp" alt=""></div>` },
-  globe:   { name: "곧곳의 역사", title: "globe",   resumes: true, art: () => `<div class="art" style="--bg2:#0f1a33"><img src="img/poster-globe.webp" alt=""></div>` },
-  theater: { name: "영+튜브",    title: "youtube", resumes: false, art: () => STAGE("") },
-  morning: { name: "아침 극장",   title: "morning", resumes: false, art: () => `<div class="art contain" style="--bg2:#2E2745"><img src="img/morning.webp" alt=""></div>` },
-  maze:    { name: "선택해 미로", title: "maze",    resumes: false, art: () => `<div class="art" style="--bg2:var(--track)"><svg class="mz" viewBox="0 0 60 40" aria-hidden="true"><path d="M8 6h44v28H8zM8 14h14M30 6v16M38 14h14M16 22v12M24 26h20M44 26v8" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` },
+  chess:   { name: "신중한 체스", title: "chess",   resumes: true,  art: () => poster("chess", true) },
+  globe:   { name: "곧곳의 역사", title: "globe",   resumes: true,  art: () => poster("globe") },
+  theater: { name: "영+튜브",    title: "youtube", resumes: false, art: () => poster("theater") },
+  morning: { name: "아침 극장",   title: "morning", resumes: false, art: () => poster("morning", true) },
+  maze:    { name: "선택해 미로", title: "maze",    resumes: false, art: () => poster("maze") },
 };
 
 // 시안용 예시: 지금(마지막으로) 하던 앱. 이어서 할 수 있다는 말은 이 앱이 정말 이어질 때만
@@ -196,14 +187,11 @@ const PICKS = [
 function renderHome() {
   $("#picks").innerHTML = PICKS.map((p, i) => {
     const a = APPS[p.id];
-    const say = `${TitleSplash.title(a.title, "name")}<span class="why">${p.why}</span>`;
-    return i === 0
-      ? `<button class="pick lead" type="button" data-app="${p.id}" aria-label="${a.name}">${a.art()}<span class="txt">${say}</span></button>`
-      : `<button class="pick side" type="button" data-app="${p.id}" aria-label="${a.name}">${a.art()}<span class="txt">${say}</span></button>`;
+    return `<button class="pick ${i === 0 ? "lead" : "side"}" type="button" data-app="${p.id}" aria-label="${a.name}, ${p.why}">${a.art()}<span class="why">${p.why}</span></button>`;
   }).join("");
   const shown = PICKS.map(p => p.id);
   $("#more").innerHTML = Object.keys(APPS).filter(id => !shown.includes(id))
-    .map(id => `<button class="mini" type="button" data-app="${id}" aria-label="${APPS[id].name}">${APPS[id].art()}${TitleSplash.title(APPS[id].title, "name")}</button>`).join("");
+    .map(id => `<button class="mini" type="button" data-app="${id}" aria-label="${APPS[id].name}">${APPS[id].art()}</button>`).join("");
 }
 
 // 누르면 그 앱으로. 아침 극장·영+튜브는 같은 영어 TV 앱(첫 화면에서 문을 고름)
@@ -219,8 +207,7 @@ function dial(frac, size = 48) {
   const c = size / 2, r = c - 3, a = Math.min(frac, .9999) * 2 * Math.PI;
   const x = c + r * Math.sin(a), y = c - r * Math.cos(a);
   const pie = frac <= 0 ? "" : `<path d="M${c} ${c} L${c} ${c - r} A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" fill="var(--ink)"/>`;
-  const ticks = [0, 1, 2, 3].map(k => `<line x1="${c}" y1="7" x2="${c}" y2="10.5" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" transform="rotate(${k * 90} ${c} ${c})"/>`).join("");
-  return `<circle cx="${c}" cy="${c}" r="${r}" fill="var(--well)" stroke="var(--track)" stroke-width="2"/>${pie}${ticks}`;
+  return `<circle cx="${c}" cy="${c}" r="${r}" fill="var(--well)" stroke="var(--track)" stroke-width="2"/>${pie}`;
 }
 // 쉬는 시간마다 하나씩 돌아가며: 화면 앞을 잠깐 떠나는 일
 const REST_IDEAS = ["물 마시고 오기", "화장실 다녀오기", "창밖 멀리 보기", "엄마 아빠한테 가서 안아 달라고 하기", "기지개 쭉 펴기"];
@@ -247,7 +234,7 @@ const STATES = {
     <div class="clock"><b>9분</b> 남았어요</div>` },
   last: { label: "40분", used: 40, lock: true, sheet: () => `
     <h2>오늘의 마지막 이야기</h2>
-    <div class="story"><div class="art"><img src="https://i.ytimg.com/vi/qg6KK0iv9QI/hqdefault.jpg" alt=""></div>
+    <div class="story"><div class="poster"><img src="https://i.ytimg.com/vi/qg6KK0iv9QI/hqdefault.jpg" alt=""></div>
       <div class="txt"><span class="sname">Room on the Broom</span><span class="why">7분짜리 이야기</span></div></div>
     <div class="btns"><button class="go" type="button">${PLAY}보기</button></div>` },
   done: { label: "끝", used: 40, lock: true, sheet: () => `
@@ -273,7 +260,7 @@ $("#dev").addEventListener("click", e => {
   if (b.id === "sysBtn") { const on = document.body.classList.toggle("no-sys"); b.setAttribute("aria-pressed", !on); return; }
   show(b.dataset.k);
 });
-$("#logo").innerHTML = TitleSplash.title("teumteum");
+$("#logo").innerHTML = title("teumteum");
 // 시작 그림: 이번에 처음 열 때만 "틈틈의 세계"가 써져요
 renderHome();
 show(STATES[location.hash.slice(1)] ? location.hash.slice(1) : "play");
