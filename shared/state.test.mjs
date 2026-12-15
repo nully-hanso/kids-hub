@@ -1,0 +1,88 @@
+// 사람마다 진도(바꿔 끼우기·주인·주인 없는 자료·서버와 견주기·백업 가져오기) 확인: node kids-hub/shared/state.test.mjs
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import assert from "node:assert/strict";
+
+const ctx = {};
+vm.runInNewContext(readFileSync(new URL("./tt.js", import.meta.url), "utf8"), ctx);
+const { claim, plan, hash, grab, fromBackup, chessPeople, clean } = ctx.TT_RULES;
+
+class Fake { // localStorage 흉내
+  constructor(o = {}) { this.m = new Map(Object.entries(o)); }
+  get length() { return this.m.size; }
+  key(i) { return [...this.m.keys()][i] ?? null; }
+  getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
+  setItem(k, v) { this.m.set(k, String(v)); }
+  removeItem(k) { this.m.delete(k); }
+  obj() { return Object.fromEntries(this.m); }
+}
+const eq = (a, b) => assert.deepEqual(JSON.parse(JSON.stringify(a)), b); // vm 안 객체라 한 번 풀어서
+const J = JSON.stringify, P = (s, k) => JSON.parse(s.getItem(k));
+
+// 1. 3단계 전 자료(주인 없음): 아무에게도 주지 않고 tt.orphan으로, 다른 앱 칸·tt 칸은 그대로
+let s = new Fake({ "chess.u.p1.path": "[1]", "chess.mute": "true", "hg-quiz": "{}", "tt.profile": "{}", "prog": "{}" });
+assert.equal(claim(s, "chess", "A", 1), null);
+eq(P(s, "tt.orphan.chess").data, { "chess.u.p1.path": "[1]", "chess.mute": "true" });
+assert.equal(s.getItem("chess.mute"), null);
+assert.equal(s.getItem("hg-quiz"), "{}"); assert.equal(s.getItem("prog"), "{}"); assert.equal(s.getItem("tt.profile"), "{}");
+assert.equal(s.getItem("tt.owner.chess"), "A");
+
+// 2. A가 놀고 → B로 바꾸면 A 것은 보관함, B는 빈 칸에서 → 다시 A면 A 것이 그대로 돌아옴
+s.setItem("chess.u.p1.path", "[A]");
+s.setItem("tt.synced.chess", J({ at: 5, h: "x" }));
+assert.equal(claim(s, "chess", "B", 2), "A");
+eq(P(s, "tt.stash.A.chess"), { data: { "chess.u.p1.path": "[A]" }, at: 5, h: "x" });
+eq(grab(s, "chess"), {});
+s.setItem("chess.u.p1.path", "[B]");
+claim(s, "chess", "A", 3);
+eq(grab(s, "chess"), { "chess.u.p1.path": "[A]" });
+eq(P(s, "tt.synced.chess"), { at: 5, h: "x" });
+assert.equal(s.getItem("tt.stash.A.chess"), null);
+eq(P(s, "tt.stash.B.chess").data, { "chess.u.p1.path": "[B]" });
+assert.equal(claim(s, "chess", "A", 4), "A"); // 같은 사람: 아무것도 안 바꿈
+eq(grab(s, "chess"), { "chess.u.p1.path": "[A]" });
+// 두 번째 주인 없는 자료는 덮어쓰지 않고 따로
+s.removeItem("tt.owner.chess"); claim(s, "chess", "A", 9);
+assert.ok(s.getItem("tt.orphan.chess.9")); assert.ok(s.getItem("tt.orphan.chess"));
+
+// 3. 서버에서 받아 둔 자료(tt.pending): 같은 사람일 때만 넣고, 늘 지움
+s = new Fake({ "tt.owner.maze": "A", "maze-people": "old", "tt.pending.maze": J({ pid: "A", data: { "maze-people": "new" }, at: 70 }) });
+claim(s, "maze", "A", 1);
+assert.equal(s.getItem("maze-people"), "new");
+eq(P(s, "tt.synced.maze"), { at: 70, h: hash({ "maze-people": "new" }) });
+assert.equal(s.getItem("tt.pending.maze"), null);
+s.setItem("tt.pending.maze", J({ pid: "B", data: { "maze-people": "B's" }, at: 80 }));
+claim(s, "maze", "A", 2);
+assert.equal(s.getItem("maze-people"), "new");
+
+// 4. 서버와 견주기
+const d = { prog: "1" }, h = hash(d);
+assert.equal(plan({ meta: { at: 10, h }, row: { data: { prog: "2" }, at: 20 }, data: d }), "pull");
+assert.equal(plan({ meta: { at: 10, h: "old" }, row: { data: d, at: 20 }, data: d }), "mark");
+assert.equal(plan({ meta: { at: 20, h: "old" }, row: { data: {}, at: 20 }, data: d }), "push");
+assert.equal(plan({ meta: { at: 20, h }, row: { data: {}, at: 20 }, data: d }), "none");
+assert.equal(plan({ meta: {}, row: null, data: {} }), "none"); // 새 사람 빈 칸은 안 올림
+assert.equal(plan({ meta: {}, row: null, data: d }), "push");
+
+// 5. 칸 목록·믿을 수 없는 자료
+eq(clean("english-tv", { prog: "1", "chess.mute": "x", tt: "y" }), { prog: "1" });
+assert.equal(clean("english-tv", { prog: 1 }), null);
+assert.equal(clean("nope", {}), null);
+assert.equal(clean("globe", []), null);
+eq(clean("globe", { "hg-quiz": "a", "hg.cards.v1": "b", "hg-quiz~test": "c", "chess.x": "d" }), { "hg-quiz": "a", "hg.cards.v1": "b", "hg-quiz~test": "c" });
+
+// 6. 백업 가져오기: 체스는 고른 체스 안 프로필 하나만, 이름은 틈틈의 세계 이름
+const chess = { app: "chess", data: {
+  "chess.profiles": J([{ id: "p1", name: "나", emoji: "" }, { id: "k9", name: "한결", emoji: "🦊" }]), "chess.current": J("p1"),
+  "chess.mute": "true", "chess.u.p1.path": "[1]", "chess.u.k9.path": "[9]", "chess.u.k9.badges": "[]", "hg-quiz": "{}" } };
+eq(chessPeople(chess.data).map(p => p.name), ["나", "한결"]);
+const r = fromBackup(chess, { name: "한결이", chessId: "k9" });
+eq(Object.keys(r.data).sort(), ["chess.current", "chess.mute", "chess.profiles", "chess.u.k9.badges", "chess.u.k9.path"]);
+eq(JSON.parse(r.data["chess.profiles"]), [{ id: "k9", name: "한결이", emoji: "🦊" }]);
+assert.equal(JSON.parse(r.data["chess.current"]), "k9");
+assert.equal(fromBackup(chess, { chessId: "zz" }), null);
+eq(fromBackup({ app: "english-tv", data: { prog: "1", "chess.mute": "1" } }).data, { prog: "1" });
+assert.equal(fromBackup({ app: "english-tv", data: { other: "1" } }), null);
+assert.equal(fromBackup({ app: "evil", data: { prog: "1" } }), null);
+
+console.log("state ok");

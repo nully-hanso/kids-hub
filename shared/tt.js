@@ -1,6 +1,7 @@
-/* 틈틈의 세계: 시간 지키기. 모든 앱이 이 파일 하나를 씀: <script src="/kids-hub/shared/tt.js" defer></script>
+/* 틈틈의 세계: 시간 지키기. 모든 앱이 이 파일 하나를 씀: <head>에 defer 없이 <script src="/kids-hub/shared/tt.js"></script> (앱이 진도를 읽기 전에 사람마다 칸을 바꿔 끼워야 해서)
    아이: 20분 놀고 10분 쉬기, 하루 시간을 다 쓰면 마지막 이야기 하나, 그다음은 오늘은 여기까지.
    어른: 제한 없음, 25분 이어서 놀면 쉬어 가자고 한 번 알려 줌.
+   진도: 앱마다 localStorage 칸을 지금 사람 것으로 바꿔 끼우고 app_state(사람×앱 한 줄)와 맞춤. node kids-hub/shared/state.test.mjs
    기록: 이 기기에서 생긴 기록은 localStorage tt.queue에 먼저 쓰고(인터넷이 없어도 셈) play_log로 보냄.
    잘 안 될 때는 열어 둠(fail open): 서버·인터넷이 안 돼도 기기 기록으로만 세고, 오류로 아이를 막지 않음.
    localhost에서만: ?mock=1|parent (가짜 프로필, 서버 안 씀), ?ttfake=분 ?ttrest=분전 ?ttrests=횟수 ?ttstory=1 ?ttgrace=on|used */
@@ -42,7 +43,67 @@
     const from = ack && ack.start === start ? ack.at : 0;
     return { cont, start, due: start != null && cont - from >= NAG };
   }
-  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag }; return; }
+
+  // ── 사람마다 진도: 앱의 localStorage 칸이 누구 것인지(tt.owner.<앱>) 적어 두고, 사람이 바뀌면 바꿔 끼움 ──
+  // 같은 주소(nully-hanso.github.io)라 모든 앱이 localStorage 하나를 같이 씀. 앱마다 자기 칸만 옮김.
+  // 칸 목록: 각 앱 코드가 쓰는 이름 (backup.js는 전부를 저장해서 목록이 없음)
+  const TV = ["basket", "prog", "history", "sprog", "ptab", "quits", "timerEnd", "timeUp", "timerMin", "mode", "timerStart", "pausedLeft", "used"];
+  const OWNS = { chess: k => k.startsWith("chess."), globe: k => k.startsWith("hg"), maze: k => k.startsWith("maze-"), "english-tv": k => TV.includes(k) };
+  const jget = (s, k) => { try { return JSON.parse(s.getItem(k)); } catch { return null; } };
+  const keysOf = (s, app) => { const o = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (OWNS[app](k)) o.push(k); } return o; };
+  const grab = (s, app) => Object.fromEntries(keysOf(s, app).map(k => [k, s.getItem(k)]));
+  const put = (s, app, data) => { keysOf(s, app).forEach(k => s.removeItem(k)); for (const k in data) s.setItem(k, data[k]); };
+  const hash = d => { const t = JSON.stringify(Object.keys(d).sort().map(k => [k, d[k]])); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
+  // 믿을 수 없는 자료(서버·파일)에서 이 앱 칸만, 글자 값만
+  function clean(app, data) {
+    if (!OWNS[app] || !data || typeof data !== "object" || Array.isArray(data)) return null;
+    const out = {};
+    for (const k in data) { if (typeof data[k] !== "string") return null; if (OWNS[app](k)) out[k] = data[k]; }
+    return out;
+  }
+  // 앱을 열 때 앱이 읽기 전에(동기). 칸을 지금 사람(pid) 것으로 바꿈. 지운 자료는 없음: 다른 사람 것은 보관함(stash)으로,
+  // 주인 없는 예전 자료(3단계 전)는 tt.orphan.<앱>으로. 서버에서 받아 둔 새 자료(tt.pending)가 있으면 여기서 넣음
+  function claim(s, app, pid, now) {
+    const owner = s.getItem("tt.owner." + app), meta = jget(s, "tt.synced." + app) || {};
+    if (owner !== pid) {
+      const cur = grab(s, app);
+      if (owner) s.setItem(`tt.stash.${owner}.${app}`, JSON.stringify({ data: cur, at: meta.at || 0, h: meta.h || "" }));
+      else if (Object.keys(cur).length) s.setItem("tt.orphan." + app + (s.getItem("tt.orphan." + app) == null ? "" : "." + now), JSON.stringify({ data: cur, savedAt: now }));
+      const mine = jget(s, `tt.stash.${pid}.${app}`) || { data: {}, at: 0, h: "" };
+      put(s, app, mine.data);
+      s.setItem("tt.synced." + app, JSON.stringify({ at: mine.at, h: mine.h }));
+      s.setItem("tt.owner." + app, pid);
+      s.removeItem(`tt.stash.${pid}.${app}`);
+    }
+    const pend = jget(s, "tt.pending." + app);
+    if (pend && pend.pid === pid) { put(s, app, pend.data); s.setItem("tt.synced." + app, JSON.stringify({ at: pend.at, h: hash(pend.data) })); }
+    s.removeItem("tt.pending." + app);
+    return owner;
+  }
+  // 서버 줄(row: {data, at} | null)과 기기 자료를 견줌: pull(서버 것이 새로움) | mark(내용이 같음) | push | none
+  // shortcut: last write wins if the same person plays on two devices at once, upgrade to per-key merge if it happens
+  function plan({ meta, row, data }) {
+    const h = hash(data);
+    if (row && row.at > (meta.at || 0)) return hash(row.data) === h ? "mark" : "pull";
+    if (h === meta.h || (!row && !meta.at && !Object.keys(data).length)) return "none";
+    return "push";
+  }
+  // 백업 파일(backup.js가 만든 {app, savedAt, data})을 한 사람 진도로. 체스는 체스 안 프로필 하나만 남기고 이름을 바꿈
+  function chessPeople(data) { try { const l = JSON.parse(data["chess.profiles"]); return Array.isArray(l) ? l.filter(p => p && typeof p.id === "string") : []; } catch { return []; } }
+  function fromBackup(file, { name, chessId } = {}) {
+    const data = file && clean(file.app, file.data);
+    if (!data || !Object.keys(data).length) return null;
+    if (file.app !== "chess") return { app: file.app, data };
+    const who = chessPeople(data).find(p => p.id === chessId);
+    if (!who) return null;
+    const out = {};
+    for (const k in data) if (!k.startsWith("chess.u.") || k.startsWith(`chess.u.${who.id}.`)) out[k] = data[k];
+    out["chess.profiles"] = JSON.stringify([{ ...who, name: name || who.name }]);
+    out["chess.current"] = JSON.stringify(who.id);
+    return { app: "chess", data: out };
+  }
+  const STATE = { OWNS, clean, claim, plan, hash, grab, chessPeople, fromBackup };
+  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, ...STATE }; return; }
 
   // ── 기기 기록 ──
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -95,6 +156,57 @@
     })().catch(() => { sbP = null; return null; }));
   }
   const timeout = (p, ms = 5000) => Promise.race([p, new Promise(r => setTimeout(r, ms))]);
+
+  // ── 진도 서버(app_state). 가짜(mock)일 때는 localStorage tt.mock.app_state ──
+  const mocked = () => MOCK || window.FAMILY?.mock;
+  const MDB = "tt.mock.app_state";
+  // 돌려줌: {data, at} | null(줄 없음) | undefined(못 물어봄)
+  async function cloudGet(pid, app) {
+    if (mocked()) { const r = read(MDB, {})[pid + "|" + app]; return r ? { data: r.data, at: r.at } : null; }
+    const c = await sb(); if (!c) return;
+    const { data, error } = await c.from("app_state").select("data,updated_at").eq("profile_id", pid).eq("app", app).maybeSingle();
+    if (error) return;
+    return data && { data: data.data, at: Date.parse(data.updated_at) };
+  }
+  // 돌려줌: 서버가 적은 시각(ms), 못 하면 0
+  async function cloudPut(pid, app, d) {
+    if (mocked()) { const db = read(MDB, {}), at = Date.now(); db[pid + "|" + app] = { data: d, at }; write(MDB, db); return at; }
+    const c = await sb(); if (!c) return 0;
+    const { data, error } = await c.from("app_state").upsert({ profile_id: pid, app, data: d }).select("updated_at").single();
+    return error ? 0 : Date.parse(data.updated_at);
+  }
+  // 칸(지금 주인) 또는 보관함(다른 사람) 하나를 서버와 맞춤. 받은 새 자료는 지금 칸이면 tt.pending에 두고 한 번 다시 읽기
+  let syncing = false;
+  async function syncOne(app, pid, live) {
+    if (!navigator.onLine) return;
+    const sk = `tt.stash.${pid}.${app}`;
+    const box = live ? { data: STATE.grab(localStorage, app), ...read("tt.synced." + app, {}) } : read(sk, null);
+    if (!box || (live && localStorage.getItem("tt.owner." + app) !== pid)) return;
+    const row = await cloudGet(pid, app);
+    if (row === undefined) return;
+    const meta = { at: box.at, h: box.h }, step = plan({ meta, row, data: box.data });
+    const save = m => live ? write("tt.synced." + app, m) : (read(sk, null) && write(sk, { ...read(sk, null), ...m }));
+    if (step === "mark") save({ at: row.at, h: hash(box.data) });
+    if (step === "pull") {
+      const d = clean(app, row.data); if (!d) return;
+      if (!live) return write(sk, { data: d, at: row.at, h: hash(d) });
+      write("tt.pending." + app, { pid, data: d, at: row.at });
+      let again = true;
+      try { again = sessionStorage.getItem("tt.reloaded." + app) !== String(row.at); sessionStorage.setItem("tt.reloaded." + app, row.at); } catch {}
+      if (again) location.reload(); // 다음 읽기 때 claim()이 넣음. 같은 자료로는 한 번만
+    }
+    if (step === "push") { const at = await cloudPut(pid, app, box.data); if (at) save({ at, h: hash(box.data) }); }
+  }
+  async function syncApp(app, pid) {
+    if (syncing) return;
+    syncing = true;
+    try {
+      await syncOne(app, pid, true);
+      const others = Array.from({ length: localStorage.length }, (_, i) => /^tt\.stash\.(.+)\.([a-z-]+)$/.exec(localStorage.key(i)))
+        .filter(m => m && m[2] === app && m[1] !== pid).map(m => m[1]);
+      for (const o of others) await syncOne(app, o, false); // 다른 사람 보관함 중 못 보낸 것
+    } catch {} finally { syncing = false; }
+  }
 
   let flushing = false;
   async function flush() {
@@ -180,7 +292,7 @@
     return () => { clearInterval(t); tickRow("story"); close(); flush(); };
   }
 
-  window.TT = { decide, nag, today, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES };
+  window.TT = { decide, nag, today, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, ...STATE, cloudPut };
 
   // ── 각 앱 안에서 (틈틈의 세계는 여기서 끝: 돌려보내기·재기 없음) ──
   const path = location.pathname;
@@ -194,6 +306,16 @@
       : { id: "m1", name: "하늘", kind: "child", daily_minutes: 40, picture: "fox" });
     try { sessionStorage.setItem("tt.picked", "1"); } catch {}
   }
+
+  // 진도 바꿔 끼우기는 앱보다 먼저여야 해서, <head>에서 defer 없이 읽었을 때만 함(예전 html이 defer로 읽으면 하지 않음)
+  const SAPP = { chess: "chess", globe: "globe", maze: "maze" }[APP()] || "english-tv";
+  const early = document.readyState === "loading" && !document.currentScript?.defer;
+  if (early && profile()) {
+    try { claim(localStorage, SAPP, profile().id, Date.now()); } catch {} // 저장공간이 꽉 차도 앱은 열림
+    document.documentElement.dataset.ttProfile = ""; // 앱 안 사람 바꾸기는 숨김 (사람은 틈틈의 세계가 정함)
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inApp); else inApp();
+  function inApp() {
 
   // 틈틈의 세계로 보내기: 한 페이지에서 한 번만, 방금(5초 안) 보낸 적이 있으면 보내지 않음(왕복 방지)
   let sent = false;
@@ -315,4 +437,13 @@
     if (document.hidden) { close(); flush(); } else { start(); refresh(p).then(check); }
   });
   addEventListener("pagehide", () => { close(); flush(); });
+
+  // 진도 올리기: 열 때 서버와 맞추고, 2분마다·화면을 떠날 때 바뀐 것만. 실패하면 다음에 다시
+  if (!early) return;
+  const up = () => syncApp(SAPP, p.id);
+  up();
+  setInterval(up, 2 * MIN);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) up(); });
+  addEventListener("pagehide", up);
+  }
 })();

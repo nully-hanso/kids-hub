@@ -198,6 +198,9 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 .rule { font-size: 20px; color: var(--dim); }
 .edit .btns { margin-top: 0; align-items: center; }
 .edit .del { margin-left: auto; color: var(--dim); }
+.pickfile { position: relative; align-self: flex-start; cursor: pointer; }
+.pickfile input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.pickfile:focus-within { outline: 3px solid var(--ink); outline-offset: 4px; }
 
 /* 오늘 놀이 기록 */
 .plog { list-style: none; padding: 0; display: grid; gap: 14px; width: 100%; margin-bottom: 12px; }
@@ -628,6 +631,7 @@ async function parentArea(msg = "", focus = "") {
         <ul class="plist">${fam.map(row).join("")}</ul>
         <button class="go" type="button" data-act="edit">프로필 더하기</button></section>
       <section aria-labelledby="hLog"><h3 id="hLog">오늘 놀이 기록</h3><ul class="plog" id="plog"><li class="dim">불러오는 중</li></ul>
+        <button class="plain" type="button" data-act="import">백업 가져오기</button>
         <button class="plain" type="button" data-act="changePin">비밀번호 6자리 바꾸기</button>
         <button class="plain" type="button" data-act="logout">이 기기에서 로그아웃</button></section>
     </div></div>`);
@@ -682,6 +686,57 @@ function editForm(p) {
   };
 }
 
+// 진도 백업 파일(backup.js가 만든 진도백업-*.json)을 한 사람의 서버 진도로. 엄마 아빠 화면 안에서만
+const STATE_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", "english-tv": "영어 TV", maze: "선택해 미로" };
+function importForm() {
+  let file = null;
+  gate(`<form class="panel edit" id="imp" novalidate>
+    <h2>백업 가져오기</h2>
+    <p class="rule">진도백업 파일의 진도를 한 사람의 진도로 바꿔요. 그 사람의 지금 진도는 이 파일로 바뀌어요.</p>
+    <fieldset><legend>누구 진도</legend><div class="seg">${fam.map((p, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"}><span>${esc(p.name)}</span></label>`).join("")}</div></fieldset>
+    <label class="plain pickfile">파일 고르기<input type="file" name="f" accept="application/json,.json"></label>
+    <p class="rule" id="what" role="status"></p>
+    <fieldset id="chessWho" hidden><legend>체스 안의 누구</legend><div class="seg" id="chessList"></div></fieldset>
+    <p class="err" role="alert"></p>
+    <div class="btns"><button class="go" type="submit" disabled>가져오기</button><button class="plain" type="button" id="cancel">취소</button></div>
+  </form>`);
+  const f = $("#imp"), err = f.querySelector(".err"), go = f.querySelector(".go");
+  const who = () => fam[+f.who.value];
+  // 체스: 파일 안 프로필 중 하나. 같은 이름이 있으면 그것, 없으면 파일이 마지막에 쓰던 사람
+  const chessList = () => {
+    const list = TT.chessPeople(file.data);
+    let cur = null; try { cur = JSON.parse(file.data["chess.current"]); } catch {}
+    const on = (list.find(p => p.name === who().name) || list.find(p => p.id === cur) || list[0])?.id;
+    $("#chessList").innerHTML = list.map(p => `<label><input type="radio" name="cid" value="${esc(p.id)}" ${p.id === on ? "checked" : ""}><span>${esc(p.name || p.id)}</span></label>`).join("");
+    $("#chessWho").hidden = false;
+  };
+  $("#cancel").onclick = () => parentArea();
+  f.onchange = e => { if (e.target.name === "who" && file?.app === "chess") chessList(); };
+  f.f.onchange = async () => {
+    file = null; go.disabled = true; err.textContent = ""; $("#what").textContent = ""; $("#chessWho").hidden = true;
+    const x = f.f.files[0]; if (!x) return;
+    if (x.size > 2e6) return err.textContent = "파일이 너무 커요 (2MB까지)";
+    try { file = JSON.parse(await x.text()); } catch { file = null; }
+    if (!file || !STATE_NAMES[file.app] || !TT.clean(file.app, file.data) || !Object.keys(TT.clean(file.app, file.data)).length) { file = null; return err.textContent = "진도백업 파일이 아니에요"; }
+    const at = new Date(file.savedAt);
+    $("#what").textContent = `${STATE_NAMES[file.app]} · ${isNaN(at) ? "날짜 모름" : at.toLocaleString("ko-KR", { dateStyle: "long", timeStyle: "short" })}에 저장한 진도`;
+    if (file.app === "chess") { if (!TT.chessPeople(file.data).length) { file = null; return err.textContent = "체스 안 프로필이 없는 파일이에요"; } chessList(); }
+    go.disabled = false;
+  };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (!file) return;
+    const p = who(), r = TT.fromBackup(file, { name: p.name, chessId: f.cid?.value });
+    if (!r) return err.textContent = "가져올 진도가 없어요";
+    if (JSON.stringify(r.data).length > 2e6) return err.textContent = "진도가 너무 커요 (2MB까지)";
+    if (!confirm(`${p.name}의 ${STATE_NAMES[r.app]} 진도를 바꿔요.\n지금 진도는 이 파일로 바뀌어요.`)) return;
+    go.disabled = true;
+    const at = await TT.cloudPut(p.id, r.app, r.data);
+    if (!at) { go.disabled = false; return err.textContent = why({}); }
+    parentArea(`${p.name}의 ${STATE_NAMES[r.app]} 진도를 바꿨어요. 다음에 열 때 받아요`);
+  };
+}
+
 const ACTS = {
   who: () => picker(),
   pick: b => { setActive(picker.list.find(p => p.id === b.dataset.id)); sessionStorage.setItem("tt.picked", "1"); home(); },
@@ -694,6 +749,7 @@ const ACTS = {
     if (await pinPad({ head: "엄마 아빠 확인", sub: "비밀번호 6자리를 눌러 주세요", check: checkPin })) parentArea(); else leave();
   },
   edit: b => editForm(b.dataset.i ? fam[+b.dataset.i] : null),
+  import: () => importForm(),
   async move(b) {
     const i = +b.dataset.i, j = i + +b.dataset.d;
     [fam[i], fam[j]] = [fam[j], fam[i]];
@@ -719,6 +775,7 @@ boot().then(() => GO && ({
   parent: () => parentArea(),
   edit: () => parentArea().then(() => editForm(fam[0])),
   new: () => parentArea().then(() => editForm(null)),
+  import: () => parentArea().then(() => importForm()),
   home: () => ACTS.pick({ dataset: { id: picker.list[0].id } }),
 })[GO]?.());
 </script>
