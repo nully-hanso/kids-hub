@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="틈틈의 세계">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+<link rel="icon" href="img/icons/icon-512.png">
 <meta name="theme-color" content="#141A2A">
 <title>틈틈의 세계</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -195,13 +198,21 @@ function renderHome() {
     const a = APPS[p.id];
     const say = `${TitleSplash.title(a.title, "name")}<span class="why">${p.why}</span>`;
     return i === 0
-      ? `<button class="pick lead" type="button" aria-label="${a.name}">${a.art()}<span class="txt">${say}</span></button>`
-      : `<button class="pick side" type="button" aria-label="${a.name}">${a.art()}<span class="txt">${say}</span></button>`;
+      ? `<button class="pick lead" type="button" data-app="${p.id}" aria-label="${a.name}">${a.art()}<span class="txt">${say}</span></button>`
+      : `<button class="pick side" type="button" data-app="${p.id}" aria-label="${a.name}">${a.art()}<span class="txt">${say}</span></button>`;
   }).join("");
   const shown = PICKS.map(p => p.id);
   $("#more").innerHTML = Object.keys(APPS).filter(id => !shown.includes(id))
-    .map(id => `<button class="mini" type="button" aria-label="${APPS[id].name}">${APPS[id].art()}${TitleSplash.title(APPS[id].title, "name")}</button>`).join("");
+    .map(id => `<button class="mini" type="button" data-app="${id}" aria-label="${APPS[id].name}">${APPS[id].art()}${TitleSplash.title(APPS[id].title, "name")}</button>`).join("");
 }
+
+// 누르면 그 앱으로. 아침 극장·영+튜브는 같은 영어 TV 앱(첫 화면에서 문을 고름)
+// shortcut: 시간 재기·추천은 아직 시안 그대로, 클라우드 연결 때 진짜로 바꿈
+const URLS = { chess: "../chess-trainer/", globe: "../history-globe/", theater: "../kids-english-tv/", morning: "../kids-english-tv/", maze: "../kids-maze/" };
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-app]");
+  if (b && URLS[b.dataset.app]) location.href = URLS[b.dataset.app];
+});
 
 // 남은 만큼 채워진 단색 시계 (12시 방향부터 시계 방향). frac: 0~1
 function dial(frac, size = 48) {
@@ -256,17 +267,14 @@ function show(key) {
   history.replaceState(null, "", "#" + key);
 }
 $("#dev").innerHTML = Object.entries(STATES).map(([k, s]) => `<button type="button" data-k="${k}">${s.label}</button>`).join("")
-  + `<button type="button" id="sysBtn" aria-pressed="true">시스템 시계</button><button type="button" id="splashBtn">로딩</button>`;
+  + `<button type="button" id="sysBtn" aria-pressed="true">시스템 시계</button>`;
 $("#dev").addEventListener("click", e => {
   const b = e.target.closest("button"); if (!b) return;
-  if (b.id === "splashBtn") { splash(); return; }
   if (b.id === "sysBtn") { const on = document.body.classList.toggle("no-sys"); b.setAttribute("aria-pressed", !on); return; }
   show(b.dataset.k);
 });
 $("#logo").innerHTML = TitleSplash.title("teumteum");
 // 시작 그림: 이번에 처음 열 때만 "틈틈의 세계"가 써져요
-const splash = () => TitleSplash.show({ title: "teumteum", bg: "#141A2A", ink: "#F3E9D6" });
-if (!location.search.includes("nosplash") && sessionStorage.getItem("ttSplash") !== "1") { sessionStorage.setItem("ttSplash", "1"); splash(); }
 renderHome();
 show(STATES[location.hash.slice(1)] ? location.hash.slice(1) : "play");
 </script>
