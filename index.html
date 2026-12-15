@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#F3F5F8">
+<title>틈틈의 세계</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+/* 시안 v3 (impeccable). 입구는 조용하게: 색은 앱 그림만, 상자·그림자 없음, 누르는 곳은 남색 하나 */
+:root {
+  --bg: #F3F5F8;
+  --ink: #233047;
+  --dim: #5B6579;
+  --track: #DCE1EA;
+  --r: 22px;
+  --ko: "Jua", ui-rounded, "Apple SD Gothic Neo", sans-serif;
+  /* iOS 시스템 시계·배터리·멀티태스킹 점이 앱 위에 겹치는 띠. 여기엔 아무것도 두지 않음 */
+  --sys: max(env(safe-area-inset-top, 0px), 28px);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--ink); font-family: var(--ko);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  font-variant-numeric: tabular-nums;
+}
+::selection { background: var(--ink); color: #fff; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 12px; }
+
+.app {
+  height: 100svh; display: grid; grid-template-rows: auto 1fr auto; gap: 26px;
+  padding: calc(var(--sys) + 14px) max(40px, env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(40px, env(safe-area-inset-left));
+}
+
+/* 머리줄 */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; min-height: 52px; }
+.top > * { white-space: nowrap; }
+.top h1 { font-weight: 400; font-size: 30px; letter-spacing: -0.01em; }
+.time { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 24px; }
+.time b { font-weight: 400; font-size: 30px; }
+.dial { width: 48px; height: 48px; flex: none; }
+.parent { font-size: 18px; color: var(--dim); padding: 12px 4px 12px 22px; }
+
+/* 추천 세 개: 왼쪽 큰 이어하기, 오른쪽 작은 둘 */
+.picks { display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: 1fr 1fr; gap: 28px 36px; min-height: 0; }
+.pick { display: grid; min-height: 0; }
+.pick.lead { grid-row: 1 / 3; grid-template-rows: 1fr auto; gap: 18px; }
+.pick.side { grid-template-columns: 1.15fr 1fr; gap: 22px; align-items: end; }
+.art { position: relative; overflow: hidden; border-radius: var(--r); background: var(--bg2, #CFD7E3); min-height: 0; height: 100%; }
+.art > img:first-child { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.side .art { height: 100%; }
+.txt { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.why { font-size: 19px; color: var(--dim); }
+.name { font-size: 30px; line-height: 1.15; }
+.side .name { font-size: 34px; }
+.lead .name { font-size: 44px; }
+.go {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  background: var(--ink); color: #fff; border-radius: 999px;
+  font-size: 22px; height: 58px; padding: 0 28px 2px; margin-top: 12px; align-self: flex-start;
+  transition: transform .18s cubic-bezier(.2,.9,.3,1);
+}
+.go svg { width: 18px; height: 18px; }
+.go:active { transform: scale(.96); }
+/* 누르면 그림이 살짝 눌림 */
+.pick .art, .mini .art { transition: transform .22s cubic-bezier(.2,.9,.3,1), filter .22s; }
+.pick:active .art, .mini:active .art { transform: scale(.97); filter: brightness(.94); }
+
+/* 다른 놀이 */
+.more { display: flex; align-items: center; gap: 30px; }
+.mini { display: flex; align-items: center; gap: 14px; font-size: 22px; }
+.mini .art { width: 104px; height: 72px; border-radius: 14px; }
+
+/* 영어TV 무대 그림 (각 앱의 색은 그림에서만) */
+.stage { --bg2: #2a1f4f; }
+.stage .cur { position: absolute; top: 0; height: 100%; width: auto; }
+.stage .cur.l { left: -2%; } .stage .cur.r { right: -2%; }
+.stage .val { position: absolute; left: 0; right: 0; top: 0; height: 22%; background: url(img/tv-valance.webp) repeat-x left top / auto 100%; }
+.mz { position: absolute; inset: 12%; width: 76%; height: 76%; }
+.contain > img:first-child { object-fit: contain; padding: 6%; }
+
+/* 시간 규칙 화면: 본문 자리를 같은 바탕으로 덮음. 머리줄 시계는 그대로 */
+.cover { grid-row: 2 / 4; display: grid; place-items: center; text-align: center; }
+.cover[hidden] { display: none; }
+.locked .picks, .locked .more, .asking .picks, .asking .more { display: none; }
+.locked .top .time, .asking .top .time { visibility: hidden; }
+.sheet { display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 640px; }
+.sheet h2 { font-weight: 400; font-size: 44px; line-height: 1.25; }
+.sheet p { font-size: 22px; color: var(--dim); line-height: 1.5; }
+.sheet .big { width: 200px; height: 200px; }
+.sheet .mid { width: 120px; height: 120px; }
+.sheet .away { font-size: 54px; }
+.sheet .clock { font-size: 28px; }
+.sheet .clock b { font-weight: 400; font-size: 56px; }
+.btns { display: flex; gap: 18px; margin-top: 10px; }
+.btns .go { margin: 0; height: 68px; font-size: 26px; padding: 0 36px 2px; }
+.btns .plain { height: 68px; font-size: 24px; padding: 0 30px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); }
+.story { display: flex; align-items: center; gap: 22px; text-align: left; }
+.story .art { width: 240px; height: 135px; }
+
+/* 시안에서만: iOS 시스템 띠 그려 보기 + 상태 바꾸기 */
+.sysbar { position: fixed; left: 0; right: 0; top: 0; height: 24px; display: flex; align-items: center; justify-content: space-between; padding: 0 22px; font: 600 14px/1 -apple-system, system-ui, sans-serif; color: #000; pointer-events: none; z-index: 30; }
+.sysbar .dots { position: absolute; left: 50%; top: 6px; transform: translateX(-50%); display: flex; gap: 4px; }
+.sysbar .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(0,0,0,.35); }
+.sysbar .bat { width: 26px; height: 12px; border: 1.5px solid #000; border-radius: 4px; padding: 1px; }
+.sysbar .bat i { display: block; height: 100%; width: 70%; background: #000; border-radius: 1px; }
+.no-sys .sysbar { display: none; }
+.dev { position: fixed; right: 10px; bottom: 10px; z-index: 40; display: flex; gap: 3px; padding: 4px; border-radius: 10px; background: rgba(35,48,71,.82); font-family: system-ui, sans-serif; }
+.dev button { color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 7px; }
+.dev button[aria-pressed="true"] { background: #fff; color: var(--ink); }
+
+/* 부모 검토용: 세로 iPad·iPhone */
+@media (orientation: portrait), (max-width: 860px) {
+  .app { height: auto; min-height: 100svh; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); gap: 22px; }
+  .top { gap: 8px 12px; }
+  .top h1 { font-size: 22px; }
+  .time { font-size: 16px; gap: 6px; } .time b { font-size: 20px; }
+  .dial { width: 32px; height: 32px; }
+  .parent { padding: 10px 0 10px 4px; font-size: 14px; }
+  .picks { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; gap: 22px 16px; }
+  .pick.lead { grid-column: 1 / -1; grid-row: auto; }
+  .lead .art { height: auto; aspect-ratio: 3 / 2; }
+  .pick.side { grid-template-columns: 1fr; gap: 10px; align-items: start; }
+  .side .art { height: auto; aspect-ratio: 4 / 3; }
+  .lead .name { font-size: 32px; } .side .name { font-size: 24px; }
+  .name { font-size: 24px; }
+  .more { flex-wrap: wrap; gap: 14px 22px; }
+  .cover { min-height: 60svh; }
+  .sheet h2 { font-size: 32px; } .btns { flex-direction: column; } .story { flex-direction: column; text-align: center; }
+}
+@media (prefers-reduced-motion: reduce) { .go, .pick .art, .mini .art { transition: none; } }
+</style>
+</head>
+<body>
+<div class="sysbar" aria-hidden="true"><span>9:41&nbsp; 12월 15일 (월)</span><span class="dots"><i></i><i></i><i></i></span><span class="bat"><i></i></span></div>
+
+<main class="app" id="app">
+  <header class="top">
+    <h1>틈틈의 세계</h1>
+    <div class="time" aria-label="오늘 남은 놀이 시간">
+      <svg class="dial" id="dial" viewBox="0 0 48 48" aria-hidden="true"></svg>
+      <span id="leftText"></span>
+    </div>
+    <button class="parent" type="button">엄마 아빠</button>
+  </header>
+
+  <section class="picks" id="picks" aria-label="오늘의 추천"></section>
+
+  <section class="more" id="moreWrap">
+    <div class="more" id="more"></div>
+  </section>
+
+  <section class="cover" id="cover" hidden><div class="sheet" id="sheet"></div></section>
+</main>
+
+<nav class="dev" id="dev" aria-label="시안 화면 바꾸기"></nav>
+
+<script>
+const $ = s => document.querySelector(s);
+const PLAY = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3.2v11.6c0 .7.8 1.1 1.4.7l8.6-5.8a.85.85 0 0 0 0-1.4L6.4 2.5C5.8 2.1 5 2.5 5 3.2z" fill="currentColor"/></svg>`;
+const STAGE = inner => `<div class="art stage"><img src="img/poster-tv-sky.webp" alt="">${inner}
+  <img class="cur l" src="img/tv-curtain-left.webp" alt=""><img class="cur r" src="img/tv-curtain-right.webp" alt=""><div class="val"></div></div>`;
+
+const APPS = {
+  chess:   { name: "체스",        resumes: true, art: () => `<div class="art"><img src="img/poster-chess.webp" alt=""></div>` },
+  globe:   { name: "곧곳의 지구", resumes: true, art: () => `<div class="art" style="--bg2:#0f1a33"><img src="img/poster-globe.webp" alt=""></div>` },
+  theater: { name: "극장",        resumes: false, art: () => STAGE("") },
+  morning: { name: "아침 방송",   resumes: false, art: () => `<div class="art contain" style="--bg2:#E8E4F3"><img src="img/morning.webp" alt=""></div>` },
+  maze:    { name: "미로",        resumes: false, art: () => `<div class="art" style="--bg2:var(--track)"><svg class="mz" viewBox="0 0 60 40" aria-hidden="true"><path d="M8 6h44v28H8zM8 14h14M30 6v16M38 14h14M16 22v12M24 26h20M44 26v8" fill="none" stroke="var(--ink)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>` },
+};
+
+// 시안용 예시: 지금(마지막으로) 하던 앱. 이어서 할 수 있다는 말은 이 앱이 정말 이어질 때만
+const CURRENT = "chess";
+const resumeLine = t => APPS[CURRENT].resumes ? t : "";
+// 시안용 예시. 실제로는 놀이 기록으로 하루 한 번 정해요
+const PICKS = [
+  { id: "chess",   why: "하던 게 기다려요" },
+  { id: "theater", why: "자주 하는 놀이",   go: "하러 가기" },
+  { id: "globe",   why: "오랜만이야",       go: "하러 가기" },
+];
+
+function renderHome() {
+  $("#picks").innerHTML = PICKS.map((p, i) => {
+    const a = APPS[p.id];
+    const say = `<span class="name">${a.name}</span><span class="why">${p.why}</span>`;
+    return i === 0
+      ? `<button class="pick lead" type="button">${a.art()}<span class="txt">${say}</span></button>`
+      : `<button class="pick side" type="button">${a.art()}<span class="txt">${say}</span></button>`;
+  }).join("");
+  const shown = PICKS.map(p => p.id);
+  $("#more").innerHTML = Object.keys(APPS).filter(id => !shown.includes(id))
+    .map(id => `<button class="mini" type="button">${APPS[id].art()}<span>${APPS[id].name}</span></button>`).join("");
+}
+
+// 남은 만큼 채워진 단색 시계 (12시 방향부터 시계 방향). frac: 0~1
+function dial(frac, size = 48) {
+  const c = size / 2, r = c - 3, a = Math.min(frac, .9999) * 2 * Math.PI;
+  const x = c + r * Math.sin(a), y = c - r * Math.cos(a);
+  const pie = frac <= 0 ? "" : `<path d="M${c} ${c} L${c} ${c - r} A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" fill="var(--ink)"/>`;
+  const ticks = [0, 1, 2, 3].map(k => `<line x1="${c}" y1="7" x2="${c}" y2="10.5" stroke="var(--ink)" stroke-width="2" stroke-linecap="round" transform="rotate(${k * 90} ${c} ${c})"/>`).join("");
+  return `<circle cx="${c}" cy="${c}" r="${r}" fill="#fff" stroke="var(--track)" stroke-width="2"/>${pie}${ticks}`;
+}
+// 쉬는 시간마다 하나씩 돌아가며: 화면 앞을 잠깐 떠나는 일
+const REST_IDEAS = ["물 마시고 오기", "화장실 다녀오기", "창밖 멀리 보기", "엄마 아빠한테 가서 안아 달라고 하기", "기지개 쭉 펴기"];
+const restIdea = () => REST_IDEAS[Math.floor(Date.now() / 864e5 * 2) % REST_IDEAS.length]; // shortcut: 반나절마다 바뀜, 실제로는 쉬는 횟수로 돌림
+const bigDial = frac => `<svg class="big" viewBox="0 0 48 48" aria-hidden="true">${dial(frac)}</svg>`;
+
+// 하루 40분 = 놀기 20분 → 쉬기 10분 → 놀기 20분 → 마지막 이야기
+function setTime(used) {
+  $("#dial").innerHTML = dial((40 - used) / 40);
+  $("#leftText").innerHTML = used < 40 ? `<b>${40 - used}분</b> 남았어요` : "오늘 놀이 끝";
+}
+
+const STATES = {
+  play: { label: "평소", used: 12 },
+  ask:  { label: "20분", used: 20, ask: true, sheet: () => `
+    <svg class="mid" viewBox="0 0 48 48" aria-hidden="true">${dial(20 / 40)}</svg>
+    <h2>20분 놀았어요<br>잠깐 쉬어 갈까?</h2>
+    <p>쉬고 나면 20분 더 놀아요${resumeLine("<br>하던 건 이어서 할 수 있어요")}</p>
+    <div class="btns"><button class="go" type="button">바로 쉬기</button><button class="plain" type="button">이 판 끝내고</button></div>` },
+  rest: { label: "쉬는 중", used: 20, lock: true, sheet: () => `
+    <h2 class="away">${restIdea()}</h2>
+    <p>쉬는 시간이에요<br>다녀와서 시계를 보면 얼마나 남았는지 알 수 있어</p>
+    ${bigDial(9 / 10)}
+    <div class="clock"><b>9분</b> 남았어요</div>` },
+  last: { label: "40분", used: 40, lock: true, sheet: () => `
+    <h2>오늘의 마지막 이야기</h2>
+    <div class="story"><div class="art"><img src="https://i.ytimg.com/vi/qg6KK0iv9QI/hqdefault.jpg" alt=""></div>
+      <div class="txt"><span class="name">Room on the Broom</span><span class="why">7분짜리 이야기</span></div></div>
+    <div class="btns"><button class="go" type="button">${PLAY}보기</button></div>` },
+  done: { label: "끝", used: 40, lock: true, sheet: () => `
+    ${bigDial(0)}
+    <h2>오늘은 여기까지</h2>
+    <p>내일 또 만나요${resumeLine("<br>하던 건 그대로 기다리고 있어요")}</p>` },
+};
+
+function show(key) {
+  const s = STATES[key];
+  setTime(s.used);
+  $("#app").classList.toggle("locked", !!s.lock);
+  $("#app").classList.toggle("asking", !!s.ask);
+  $("#cover").hidden = !s.sheet;
+  $("#sheet").innerHTML = s.sheet ? s.sheet() : "";
+  document.querySelectorAll(".dev [data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === key));
+  history.replaceState(null, "", "#" + key);
+}
+$("#dev").innerHTML = Object.entries(STATES).map(([k, s]) => `<button type="button" data-k="${k}">${s.label}</button>`).join("")
+  + `<button type="button" id="sysBtn" aria-pressed="true">시스템 시계</button>`;
+$("#dev").addEventListener("click", e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.id === "sysBtn") { const on = document.body.classList.toggle("no-sys"); b.setAttribute("aria-pressed", !on); return; }
+  show(b.dataset.k);
+});
+renderHome();
+show(STATES[location.hash.slice(1)] ? location.hash.slice(1) : "play");
+</script>
+</body>
+</html>
