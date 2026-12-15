@@ -110,6 +110,9 @@
   const Q = new URLSearchParams(location.search);
   const MOCK = LOCAL && Q.get("mock");
   const SUPA = ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js", "sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7"];
+  // 쉬는 시간마다 하나씩 돌아가며: 화면 앞을 잠깐 떠나는 일. 그림은 shared/icons.svg
+  const REST_IDEAS = [["물 마시고 오기", "r-water"], ["화장실 다녀오기", "r-toilet"], ["창밖 멀리 보기", "r-window"], ["엄마 아빠한테 가서 안아 달라고 하기", "r-hug"], ["기지개 쭉 펴기", "r-stretch"]];
+  const restIdea = () => { const [text, icon] = REST_IDEAS[Math.floor(Date.now() / 864e5 * 2) % REST_IDEAS.length]; return { text, icon }; }; // shortcut: 반나절마다 바뀜, 실제로는 쉬는 횟수로 돌림
   const RESUMES = { chess: true, globe: true }; // 정말 이어지는 앱. 틈틈의 세계 APPS도 이걸 씀
   const read = (k, d, s = localStorage) => { try { return JSON.parse(s.getItem(k)) ?? d; } catch { return d; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -292,7 +295,7 @@
     return () => { clearInterval(t); tickRow("story"); close(); flush(); };
   }
 
-  window.TT = { decide, nag, today, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, ...STATE, cloudPut };
+  window.TT = { decide, nag, today, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut };
 
   // ── 각 앱 안에서 (틈틈의 세계는 여기서 끝: 돌려보내기·재기 없음) ──
   const path = location.pathname;
@@ -338,31 +341,22 @@
   const BLOCKED = { rest: 1, last: 1, done: 1 };
   if (p.kind === "child" && BLOCKED[today(p).state] && toHub()) return;
 
-  // ── 틈틈의 세계로 가는 문: 왼쪽 위. 앱은 머리줄을 var(--tt-home-w)만큼 오른쪽으로 비킴.
+  // ── 틈틈의 세계로 가는 문: 왼쪽 위, 공통 아이콘(icons.svg#i-door)과 같은 선. 앱은 머리줄을 var(--tt-home-w)만큼 오른쪽으로 비킴.
   // 앱이 문 자리를 맞추려면 :root에 --tt-home-x / --tt-home-y (안전 영역 안쪽 기준)
-  // 아이: 문 둘레 고리 = 오늘 남은 시간(입구의 둥근 시계와 같은 뜻, 12시부터 시계 방향으로 줄어듦). 어른: 흰 고리
   document.documentElement.style.setProperty("--tt-home-w", "64px"); // 문 52 + 틈 12
   document.head.insertAdjacentHTML("beforeend", `<style>
 .tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
- width:52px;height:52px;border-radius:50%;box-shadow:0 4px 12px rgba(20,26,42,.28);
+ width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:${C.ink};color:${C.bg};box-shadow:0 0 0 2px ${C.bg}1f,0 4px 12px rgba(20,26,42,.22);
  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
-.tt-home::before{content:"";position:absolute;inset:-4px;border-radius:50%;z-index:-1;background:rgba(255,255,255,.85)}
-.tt-home.tt-timed::before{background:conic-gradient(${C.ink} calc(var(--tt-left,1) * 360deg),${C.track} 0)}
-.tt-home img{position:relative;display:block;width:100%;height:100%;border-radius:50%;background:#1d2b45}
+.tt-home svg{width:28px;height:28px}
 .tt-home:active{transform:scale(.92)}
-.tt-home:focus-visible{outline:3px solid #F3B34A;outline-offset:5px}
+.tt-home:focus-visible{outline:3px solid ${C.bg};outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.tt-home{transition:none}}</style>`);
   const door = document.createElement("a");
   door.className = "tt-home"; door.href = "/kids-hub/"; door.setAttribute("aria-label", "틈틈의 세계로");
-  door.innerHTML = '<img src="/kids-hub/img/icons/door-128.webp" alt="" width="52" height="52">';
+  door.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 20.5V9.5a5.5 5.5 0 0 1 11 0v11"/><path d="M4 20.5h16"/><circle cx="14.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/></svg>'; // icons.svg#i-door와 같음
   door.onclick = e => { e.preventDefault(); close(); flush(); location.href = "/kids-hub/"; };
   document.body.appendChild(door);
-  function ring(s) {
-    if (p.kind !== "child" || !s.daily) return;
-    const f = Math.min(Math.max(s.left / s.daily, 0), 1);
-    door.classList.add("tt-timed"); door.style.setProperty("--tt-left", f.toFixed(3));
-    door.setAttribute("aria-label", `틈틈의 세계로, ${Math.ceil(s.left)}분 남았어요`);
-  }
 
   // ── 덮개 ──
   const CSS = `
@@ -373,6 +367,7 @@
 .tt-veil *{box-sizing:border-box;margin:0;font-family:inherit;letter-spacing:0}
 .tt-sheet{display:flex;flex-direction:column;align-items:center;gap:18px;max-width:640px}
 .tt-sheet svg{width:120px;height:120px}
+.tt-sheet .tt-rest{width:160px;height:160px;color:${C.ink}}
 .tt-sheet h2{font-weight:400;font-size:44px;line-height:1.25;color:${C.ink}}
 .tt-sheet p{font-size:22px;line-height:1.5;color:${C.dim}}
 .tt-btns{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap;justify-content:center}
@@ -414,7 +409,6 @@
         [["쉬기", () => { ack(); hub(); }], ["계속하기", () => { ack(); uncover(); }]]);
     }
     const s = today(p);
-    ring(s);
     if (s.state === "play") { if (shown) uncover(); if (!cur) open(p, APP()); return; }
     if (BLOCKED[s.state]) close(); // 더는 세지 않음
     if (s.state === "ask" && !s.last) return cover("ask", `${dial(s.daily ? s.left / s.daily : 0)}<h2>20분 놀았어요<br>잠깐 쉬어 갈까?</h2>
@@ -423,7 +417,7 @@
     if (s.state === "ask") return cover("ask", `${dial(0)}<h2>오늘 놀이 시간을 다 썼어요<br>마지막 이야기 보러 갈까?</h2>
       <p>${resumeLine("다음에 이어서 할 수 있어")}</p>`,
       [["이야기 보러 가기", hub], ["이 판 끝내고", () => { extend(p); uncover(); }]]);
-    if (s.state === "rest") return cover("rest", `${dial(s.restLeft / REST)}<h2>이제 쉬는 시간이에요</h2><p>${Math.ceil(s.restLeft)}분 쉬고 와서 또 놀아요${resumeLine("<br>다음에 이어서 할 수 있어")}</p>`, [["쉬러 가기", hub]]);
+    if (s.state === "rest") { const r = restIdea(); return cover("rest", `<svg class="tt-rest" aria-hidden="true"><use href="/kids-hub/shared/icons.svg#${r.icon}"/></svg><h2>${r.text}</h2><p>쉬는 시간이에요 · ${Math.ceil(s.restLeft)}분 쉬고 또 놀아요${resumeLine("<br>다음에 이어서 할 수 있어")}</p>`, [["쉬러 가기", hub]]); }
     if (s.state === "last") return cover("last", `${dial(0)}<h2>이제 이야기 시간이에요</h2><p>오늘의 마지막 이야기가 기다려요</p>`, [["이야기 보러 가기", hub]]);
     cover("done", `${dial(0)}<h2>오늘은 여기까지</h2><p>내일 또 만나요</p>`, [["첫 화면으로", hub]]);
   }

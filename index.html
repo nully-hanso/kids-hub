@@ -13,18 +13,19 @@
 <title>틈틈의 세계</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="shared/tt.css">
 <style>
 /* 시안 v4 (impeccable). 어두운 남색 바탕 + 크림색 글씨. 이름은 부모 손글씨, 색은 앱 그림에만 */
 :root {
-  --bg: #141A2A;
-  --ink: #F3E9D6;
-  --dim: #B3AC9F;
-  --track: #2A3350;
-  --well: #1C2438;
-  --r: 22px;
-  --ko: "Jua", ui-rounded, "Apple SD Gothic Neo", sans-serif;
-  /* iOS 시스템 시계·배터리·멀티태스킹 점이 앱 위에 겹치는 띠. 여기엔 아무것도 두지 않음 */
-  --sys: max(env(safe-area-inset-top, 0px), 28px);
+  /* 값은 shared/tt.css 한 곳. 여기 이름은 이 화면 안에서 쓰던 짧은 이름 */
+  --bg: var(--tt-bg);
+  --ink: var(--tt-ink);
+  --dim: var(--tt-dim);
+  --track: var(--tt-track);
+  --well: var(--tt-well);
+  --r: var(--tt-r-board);
+  --ko: var(--tt-ko);
+  --sys: var(--tt-sys);
 }
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
@@ -352,9 +353,6 @@ function dial(frac, size = 48) {
   const pie = frac <= 0 ? "" : `<path d="M${c} ${c} L${c} ${c - r} A${r} ${r} 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z" fill="var(--ink)"/>`;
   return `<circle cx="${c}" cy="${c}" r="${r}" fill="var(--well)" stroke="var(--track)" stroke-width="2"/>${pie}`;
 }
-// 쉬는 시간마다 하나씩 돌아가며: 화면 앞을 잠깐 떠나는 일
-const REST_IDEAS = ["물 마시고 오기", "화장실 다녀오기", "창밖 멀리 보기", "엄마 아빠한테 가서 안아 달라고 하기", "기지개 쭉 펴기"];
-const restIdea = () => REST_IDEAS[Math.floor(Date.now() / 864e5 * 2) % REST_IDEAS.length]; // shortcut: 반나절마다 바뀜, 실제로는 쉬는 횟수로 돌림
 const bigDial = frac => `<svg class="big" viewBox="0 0 48 48" aria-hidden="true">${dial(frac)}</svg>`;
 
 // 오늘의 마지막 이야기: 정해 둔 몇 개를 날마다 돌려요.
@@ -384,11 +382,10 @@ const SHEETS = {
     <h2>20분 놀았어요<br>잠깐 쉬어 갈까?</h2>
     <p>쉬고 나면 ${Math.round(s.more)}분 더 놀아요${resumeLine("<br>다음에 이어서 할 수 있어")}</p>
     <div class="btns"><button class="go" type="button" data-act="rest">바로 쉬기</button><button class="plain" type="button" data-act="extend">이 판 끝내고</button></div>`,
-  rest: s => `
-    <h2 class="away">${restIdea()}</h2>
-    <p>쉬는 시간이에요<br>다녀와서 시계를 보면 얼마나 남았는지 알 수 있어</p>
-    ${bigDial(s.restLeft / 10)}
-    <div class="clock"><b>${Math.ceil(s.restLeft)}분</b> 남았어요</div>`,
+  rest: s => { const r = TT.restIdea(); return `
+    <svg class="big" aria-hidden="true"><use href="shared/icons.svg#${r.icon}"/></svg>
+    <h2 class="away">${r.text}</h2>
+    <p>쉬는 시간이에요 · <b>${Math.ceil(s.restLeft)}분</b> 쉬고 또 놀아요</p>`; },
   last: () => storySheet(),
   done: () => `
     ${bigDial(0)}

@@ -1,0 +1,59 @@
+/* 틈틈의 세계 공통 디자인 값 (가이드: kids-hub/design/guide.html)
+   쓰는 법: <link rel="stylesheet" href="/kids-hub/shared/tt.css"> 를 앱 CSS보다 먼저.
+   앱은 색 세 개(--tt-bg, --tt-ink, --tt-go)와 필요하면 --tt-dim·--tt-on-go만 자기 값으로 덮어써요.
+   나머지(글자 크기·간격·둥글기·손가락 크기·위 여백·움직임)는 덮어쓰지 않아요. */
+:root {
+  /* 색: 이름은 공통, 값은 앱이. 기본값 = 틈틈의 세계 입구 */
+  --tt-bg: #141A2A;     /* 바탕 */
+  --tt-ink: #F3E9D6;    /* 글자 */
+  --tt-dim: #B3AC9F;    /* 흐린 글자 */
+  --tt-track: #2A3350;  /* 선·테두리 */
+  --tt-well: #1C2438;   /* 바탕보다 한 겹 들어간 면 */
+  --tt-go: var(--tt-ink);    /* 다음에 누를 것 하나. 한 화면에 한 곳만 */
+  --tt-on-go: var(--tt-bg);  /* 그 위 글자 */
+
+  /* 글꼴 */
+  --tt-ko: "Jua", ui-rounded, "Apple SD Gothic Neo", sans-serif;
+  --tt-en: "Fredoka", "Jua", ui-rounded, sans-serif;
+
+  /* 글자 크기 5단계 */
+  --tt-t1: 18px; --tt-t2: 22px; --tt-t3: 28px; --tt-t4: 40px; --tt-t5: 56px;
+  /* 간격 6단계 */
+  --tt-s1: 6px; --tt-s2: 12px; --tt-s3: 18px; --tt-s4: 24px; --tt-s5: 36px; --tt-s6: 56px;
+  /* 둥글기 3종 */
+  --tt-r-pill: 999px; --tt-r-board: 22px; --tt-r-cell: 14px;
+  /* 아이 손가락 최소 크기 */
+  --tt-tap: 64px;
+  /* 누름 튕김 */
+  --tt-ease: cubic-bezier(.2, .9, .3, 1); --tt-press: .18s;
+
+  /* 맨 위 비우는 띠: iOS 시스템 시계·배터리·멀티태스킹 점 자리. 여기엔 아무것도 두지 않음 */
+  --tt-sys: max(env(safe-area-inset-top, 0px), 28px);
+}
+/* iPhone 세로: 다이내믹 아일랜드·노치 아래로 한 뼘 더 */
+@media (max-width: 600px) and (orientation: portrait) {
+  :root { --tt-sys: max(calc(env(safe-area-inset-top, 0px) + 14px), 62px); }
+}
+
+/* ── 부품 ── */
+/* 버튼: 보조 = 테두리 알약, 주 = .tt-go 꽉 찬 알약 */
+.tt-btn {
+  font: inherit; font-size: 26px; height: 68px; min-width: var(--tt-tap); padding: 0 36px 2px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  border: 0; border-radius: var(--tt-r-pill); cursor: pointer;
+  color: var(--tt-ink); background: none; box-shadow: inset 0 0 0 2px var(--tt-track);
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform var(--tt-press) var(--tt-ease);
+}
+.tt-btn.tt-go { background: var(--tt-go); color: var(--tt-on-go); box-shadow: none; }
+.tt-btn:active { transform: scale(.96); }
+.tt-btn:focus-visible { outline: 3px solid var(--tt-ink); outline-offset: 4px; }
+.tt-btn:disabled { opacity: .4; cursor: default; transform: none; }
+.tt-btn.tt-round { width: 68px; padding: 0; }
+.tt-btn svg, .tt-icon { width: 26px; height: 26px; flex: none; }
+.tt-btn.tt-round svg { width: 30px; height: 30px; }
+
+/* 아이콘: <svg class="tt-icon"><use href="/kids-hub/shared/icons.svg#i-next"/></svg> */
+.tt-icon { display: inline-block; vertical-align: middle; color: inherit; }
+
+@media (prefers-reduced-motion: reduce) { .tt-btn { transition: none; } }
