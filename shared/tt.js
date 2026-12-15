@@ -214,6 +214,23 @@
   const BLOCKED = { rest: 1, last: 1, done: 1 };
   if (p.kind === "child" && BLOCKED[today(p).state] && toHub()) return;
 
+  // ── 틈틈의 세계로 가는 문: 왼쪽 위. 앱은 머리줄을 var(--tt-home-w)만큼 오른쪽으로 비킴.
+  // 앱이 문 자리를 맞추려면 :root에 --tt-home-x / --tt-home-y (안전 영역 안쪽 기준)
+  document.documentElement.style.setProperty("--tt-home-w", "64px"); // 문 52 + 틈 12
+  document.head.insertAdjacentHTML("beforeend", `<style>
+.tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
+ width:52px;height:52px;border-radius:50%;overflow:hidden;background:#1d2b45;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 12px rgba(20,26,42,.28);
+ -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
+.tt-home img{display:block;width:100%;height:100%}
+.tt-home:active{transform:scale(.92)}
+.tt-home:focus-visible{outline:3px solid #F3B34A;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){.tt-home{transition:none}}</style>`);
+  const door = document.createElement("a");
+  door.className = "tt-home"; door.href = "/kids-hub/"; door.setAttribute("aria-label", "틈틈의 세계로");
+  door.innerHTML = '<img src="/kids-hub/img/icons/door-128.webp" alt="" width="52" height="52">';
+  door.onclick = e => { e.preventDefault(); close(); flush(); location.href = "/kids-hub/"; };
+  document.body.appendChild(door);
+
   // ── 덮개 ──
   const CSS = `
 .tt-veil{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(20,26,42,.97);color:#F3E9D6;
