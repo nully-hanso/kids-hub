@@ -1,0 +1,13 @@
+{
+  "name": "틈틈의 세계",
+  "short_name": "틈틈의 세계",
+  "start_url": "/kids-hub/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#141A2A",
+  "theme_color": "#141A2A",
+  "icons": [
+    { "src": "/kids-hub/img/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/kids-hub/img/icons/apple-touch-icon.png", "sizes": "180x180", "type": "image/png" }
+  ]
+}

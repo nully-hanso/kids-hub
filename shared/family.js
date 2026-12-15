@@ -19,6 +19,7 @@
     const need = () => { if (!sb) throw offline(); return sb; };
     const ok = ({ data, error }) => { if (error) throw error; return data; };
     return {
+      sb, // 시간 지키기(tt.js)가 같은 연결을 씀
       async session() { return ok(await need().auth.getSession()).session; },
       async signIn(email, password) { return ok(await need().auth.signInWithPassword({ email, password })).user; },
       async signOut() { ok(await need().auth.signOut({ scope: "local" })); }, // 이 기기만. 다른 기기는 그대로
