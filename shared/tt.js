@@ -5,6 +5,8 @@
    잘 안 될 때는 열어 둠(fail open): 서버·인터넷이 안 돼도 기기 기록으로만 세고, 오류로 아이를 막지 않음.
    localhost에서만: ?mock=1|parent (가짜 프로필, 서버 안 씀), ?ttfake=분 ?ttrest=분전 ?ttrests=횟수 ?ttstory=1 ?ttgrace=on|used */
 (function () {
+  // 틈틈의 세계 색: 입구(index.html :root)와 같은 값. 앱 안 껍데기(문·덮개)는 이것만 씀
+  const C = { bg: "#141A2A", ink: "#F3E9D6", dim: "#B3AC9F", track: "#2A3350", well: "#1C2438" };
   const MIN = 60000, BLOCK = 20, REST = 10, GRACE = 5, NAG = 25, GAP = 5;
 
   // ── 규칙: 순수 함수. node kids-hub/shared/tt.test.mjs 로 확인 ──
@@ -216,42 +218,51 @@
 
   // ── 틈틈의 세계로 가는 문: 왼쪽 위. 앱은 머리줄을 var(--tt-home-w)만큼 오른쪽으로 비킴.
   // 앱이 문 자리를 맞추려면 :root에 --tt-home-x / --tt-home-y (안전 영역 안쪽 기준)
+  // 아이: 문 둘레 고리 = 오늘 남은 시간(입구의 둥근 시계와 같은 뜻, 12시부터 시계 방향으로 줄어듦). 어른: 흰 고리
   document.documentElement.style.setProperty("--tt-home-w", "64px"); // 문 52 + 틈 12
   document.head.insertAdjacentHTML("beforeend", `<style>
 .tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
- width:52px;height:52px;border-radius:50%;overflow:hidden;background:#1d2b45;box-shadow:0 0 0 3px rgba(255,255,255,.85),0 4px 12px rgba(20,26,42,.28);
+ width:52px;height:52px;border-radius:50%;box-shadow:0 4px 12px rgba(20,26,42,.28);
  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
-.tt-home img{display:block;width:100%;height:100%}
+.tt-home::before{content:"";position:absolute;inset:-4px;border-radius:50%;z-index:-1;background:rgba(255,255,255,.85)}
+.tt-home.tt-timed::before{background:conic-gradient(${C.ink} calc(var(--tt-left,1) * 360deg),${C.track} 0)}
+.tt-home img{position:relative;display:block;width:100%;height:100%;border-radius:50%;background:#1d2b45}
 .tt-home:active{transform:scale(.92)}
-.tt-home:focus-visible{outline:3px solid #F3B34A;outline-offset:3px}
+.tt-home:focus-visible{outline:3px solid #F3B34A;outline-offset:5px}
 @media (prefers-reduced-motion:reduce){.tt-home{transition:none}}</style>`);
   const door = document.createElement("a");
   door.className = "tt-home"; door.href = "/kids-hub/"; door.setAttribute("aria-label", "틈틈의 세계로");
   door.innerHTML = '<img src="/kids-hub/img/icons/door-128.webp" alt="" width="52" height="52">';
   door.onclick = e => { e.preventDefault(); close(); flush(); location.href = "/kids-hub/"; };
   document.body.appendChild(door);
+  function ring(s) {
+    if (p.kind !== "child" || !s.daily) return;
+    const f = Math.min(Math.max(s.left / s.daily, 0), 1);
+    door.classList.add("tt-timed"); door.style.setProperty("--tt-left", f.toFixed(3));
+    door.setAttribute("aria-label", `틈틈의 세계로, ${Math.ceil(s.left)}분 남았어요`);
+  }
 
   // ── 덮개 ──
   const CSS = `
-.tt-veil{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:rgba(20,26,42,.97);color:#F3E9D6;
+.tt-veil{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;background:${C.bg}f7;color:${C.ink};
  font-family:"Jua",ui-rounded,"Apple SD Gothic Neo",sans-serif;text-align:center;-webkit-tap-highlight-color:transparent;touch-action:manipulation;
  padding:calc(max(env(safe-area-inset-top,0px),28px) + 14px) max(24px,env(safe-area-inset-right)) calc(24px + env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));
  animation:tt-in .25s ease-out}
 .tt-veil *{box-sizing:border-box;margin:0;font-family:inherit;letter-spacing:0}
 .tt-sheet{display:flex;flex-direction:column;align-items:center;gap:18px;max-width:640px}
 .tt-sheet svg{width:120px;height:120px}
-.tt-sheet h2{font-weight:400;font-size:44px;line-height:1.25;color:#F3E9D6}
-.tt-sheet p{font-size:22px;line-height:1.5;color:#B3AC9F}
+.tt-sheet h2{font-weight:400;font-size:44px;line-height:1.25;color:${C.ink}}
+.tt-sheet p{font-size:22px;line-height:1.5;color:${C.dim}}
 .tt-btns{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap;justify-content:center}
-.tt-btns button{font:inherit;font-size:26px;height:68px;padding:0 36px 2px;border-radius:999px;border:0;cursor:pointer;color:#F3E9D6;background:none;box-shadow:inset 0 0 0 2px #2A3350;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
-.tt-btns .tt-go{background:#F3E9D6;color:#141A2A;box-shadow:none}
+.tt-btns button{font:inherit;font-size:26px;height:68px;padding:0 36px 2px;border-radius:999px;border:0;cursor:pointer;color:${C.ink};background:none;box-shadow:inset 0 0 0 2px ${C.track};transition:transform .18s cubic-bezier(.2,.9,.3,1)}
+.tt-btns .tt-go{background:${C.ink};color:${C.bg};box-shadow:none}
 .tt-btns button:active{transform:scale(.96)}
-.tt-btns button:focus-visible{outline:3px solid #F3E9D6;outline-offset:4px}
+.tt-btns button:focus-visible{outline:3px solid ${C.ink};outline-offset:4px}
 @keyframes tt-in{from{opacity:0}}
 @media (max-width:700px){.tt-sheet h2{font-size:32px}.tt-sheet p{font-size:19px}.tt-btns{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.tt-veil{animation:none}.tt-btns button{transition:none}}`;
   const dial = f => { const a = Math.min(Math.max(f, 0), .9999) * 2 * Math.PI, x = 24 + 21 * Math.sin(a), y = 24 - 21 * Math.cos(a);
-    return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="#1C2438" stroke="#2A3350" stroke-width="2"/>${f > 0 ? `<path d="M24 24L24 3A21 21 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="#F3E9D6"/>` : ""}</svg>`; };
+    return `<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="${C.well}" stroke="${C.track}" stroke-width="2"/>${f > 0 ? `<path d="M24 24L24 3A21 21 0 ${a > Math.PI ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)}Z" fill="${C.ink}"/>` : ""}</svg>`; };
   let veil = null, shown = "";
   function cover(key, html, btns) {
     if (shown === key) return;
@@ -281,6 +292,7 @@
         [["쉬기", () => { ack(); hub(); }], ["계속하기", () => { ack(); uncover(); }]]);
     }
     const s = today(p);
+    ring(s);
     if (s.state === "play") { if (shown) uncover(); if (!cur) open(p, APP()); return; }
     if (BLOCKED[s.state]) close(); // 더는 세지 않음
     if (s.state === "ask" && !s.last) return cover("ask", `${dial(s.daily ? s.left / s.daily : 0)}<h2>20분 놀았어요<br>잠깐 쉬어 갈까?</h2>
