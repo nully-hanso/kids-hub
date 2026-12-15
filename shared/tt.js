@@ -343,12 +343,12 @@
 
   // ── 틈틈의 세계로 가는 문: 왼쪽 위, 공통 아이콘(icons.svg#i-door)과 같은 선. 앱은 머리줄을 var(--tt-home-w)만큼 오른쪽으로 비킴.
   // 앱이 문 자리를 맞추려면 :root에 --tt-home-x / --tt-home-y (안전 영역 안쪽 기준)
-  document.documentElement.style.setProperty("--tt-home-w", "64px"); // 문 52 + 틈 12
+  document.documentElement.style.setProperty("--tt-home-w", "76px"); // 문 64 + 틈 12. 머리줄 단추는 모두 누르는 칸 64(tt.css --tt-tap)
   document.head.insertAdjacentHTML("beforeend", `<style>
 .tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
- width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:${C.ink};color:${C.bg};box-shadow:0 0 0 2px ${C.bg}1f,0 4px 12px rgba(20,26,42,.22);
+ width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:${C.ink};color:${C.bg};box-shadow:0 0 0 2px ${C.bg}1f,0 4px 12px rgba(20,26,42,.22);
  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
-.tt-home svg{width:28px;height:28px}
+.tt-home svg{width:42px;height:42px} /* 문은 앱 밖으로 나가는 단추라 다른 아이콘(26·30)보다 크게 */
 .tt-home:active{transform:scale(.92)}
 .tt-home:focus-visible{outline:3px solid ${C.bg};outline-offset:3px}
 @media (prefers-reduced-motion:reduce){.tt-home{transition:none}}</style>`);
