@@ -6,6 +6,10 @@
    잘 안 될 때는 열어 둠(fail open): 서버·인터넷이 안 돼도 기기 기록으로만 세고, 오류로 아이를 막지 않음.
    localhost에서만: ?mock=1|parent (가짜 프로필, 서버 안 씀), ?ttfake=분 ?ttrest=분전 ?ttrests=횟수 ?ttstory=1 ?ttgrace=on|used */
 (function () {
+  // 다른 스크립트가 Storage.prototype을 덮어써도(예: 세계사 지구본 어른 테스트) 진도는 진짜 칸으로 읽고 씀. 그래서 맨 먼저 잡아 둠
+  const SP = typeof Storage === "undefined" ? null : Storage.prototype;
+  const RAW = SP && { getItem: SP.getItem, setItem: SP.setItem, removeItem: SP.removeItem, key: SP.key };
+  const S = (s, m, ...a) => (RAW && s instanceof Storage ? RAW[m] : s[m]).apply(s, a); // node 시험의 가짜 저장소는 자기 것
   // 틈틈의 세계 색: 입구(index.html :root)와 같은 값. 앱 안 껍데기(문·덮개)는 이것만 씀
   const C = { bg: "#141A2A", ink: "#F3E9D6", dim: "#B3AC9F", track: "#2A3350", well: "#1C2438" };
   const MIN = 60000, BLOCK = 20, REST = 10, GRACE = 5, NAG = 25, GAP = 5;
@@ -49,10 +53,10 @@
   // 칸 목록: 각 앱 코드가 쓰는 이름 (backup.js는 전부를 저장해서 목록이 없음)
   const TV = ["basket", "prog", "history", "sprog", "ptab", "quits", "timerEnd", "timeUp", "timerMin", "mode", "timerStart", "pausedLeft", "used"];
   const OWNS = { chess: k => k.startsWith("chess."), globe: k => k.startsWith("hg"), maze: k => k.startsWith("maze-"), "english-tv": k => TV.includes(k) };
-  const jget = (s, k) => { try { return JSON.parse(s.getItem(k)); } catch { return null; } };
-  const keysOf = (s, app) => { const o = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); if (OWNS[app](k)) o.push(k); } return o; };
-  const grab = (s, app) => Object.fromEntries(keysOf(s, app).map(k => [k, s.getItem(k)]));
-  const put = (s, app, data) => { keysOf(s, app).forEach(k => s.removeItem(k)); for (const k in data) s.setItem(k, data[k]); };
+  const jget = (s, k) => { try { return JSON.parse(S(s, "getItem", k)); } catch { return null; } };
+  const keysOf = (s, app, has = OWNS[app]) => { const o = []; for (let i = 0; i < s.length; i++) { const k = S(s, "key", i); if (has(k)) o.push(k); } return o; };
+  const grab = (s, app) => Object.fromEntries(keysOf(s, app).map(k => [k, S(s, "getItem", k)]));
+  const put = (s, app, data) => { keysOf(s, app).forEach(k => S(s, "removeItem", k)); for (const k in data) S(s, "setItem", k, data[k]); };
   const hash = d => { const t = JSON.stringify(Object.keys(d).sort().map(k => [k, d[k]])); let h = 5381; for (let i = 0; i < t.length; i++) h = (h * 33 ^ t.charCodeAt(i)) >>> 0; return h.toString(36); };
   // 믿을 수 없는 자료(서버·파일)에서 이 앱 칸만, 글자 값만
   function clean(app, data) {
@@ -63,27 +67,35 @@
   }
   // 앱을 열 때 앱이 읽기 전에(동기). 칸을 지금 사람(pid) 것으로 바꿈. 지운 자료는 없음: 다른 사람 것은 보관함(stash)으로,
   // 주인 없는 예전 자료(3단계 전)는 tt.orphan.<앱>으로. 서버에서 받아 둔 새 자료(tt.pending)가 있으면 여기서 넣음
-  function claim(s, app, pid, now) {
-    const owner = s.getItem("tt.owner." + app), meta = jget(s, "tt.synced." + app) || {};
+  // ss(sessionStorage)를 주면 사람이 바뀔 때 지구본의 보던 자리(hg…)도 지움
+  function claim(s, app, pid, now, ss) {
+    const owner = S(s, "getItem", "tt.owner." + app), meta = jget(s, "tt.synced." + app) || {};
     if (owner !== pid) {
       const cur = grab(s, app);
-      if (owner) s.setItem(`tt.stash.${owner}.${app}`, JSON.stringify({ data: cur, at: meta.at || 0, h: meta.h || "" }));
-      else if (Object.keys(cur).length) s.setItem("tt.orphan." + app + (s.getItem("tt.orphan." + app) == null ? "" : "." + now), JSON.stringify({ data: cur, savedAt: now }));
+      if (owner) S(s, "setItem", `tt.stash.${owner}.${app}`, JSON.stringify({ data: cur, at: meta.at || 0, h: meta.h || "" }));
+      else if (Object.keys(cur).length) S(s, "setItem", "tt.orphan." + app + (S(s, "getItem", "tt.orphan." + app) == null ? "" : "." + now), JSON.stringify({ data: cur, savedAt: now }));
       const mine = jget(s, `tt.stash.${pid}.${app}`) || { data: {}, at: 0, h: "" };
       put(s, app, mine.data);
-      s.setItem("tt.synced." + app, JSON.stringify({ at: mine.at, h: mine.h }));
-      s.setItem("tt.owner." + app, pid);
-      s.removeItem(`tt.stash.${pid}.${app}`);
+      S(s, "setItem", "tt.synced." + app, JSON.stringify({ at: mine.at, h: mine.h }));
+      S(s, "setItem", "tt.owner." + app, pid);
+      S(s, "removeItem", `tt.stash.${pid}.${app}`);
+      if (ss) keysOf(ss, app, k => k.startsWith("hg")).forEach(k => S(ss, "removeItem", k));
     }
     const pend = jget(s, "tt.pending." + app);
-    if (pend && pend.pid === pid) { put(s, app, pend.data); s.setItem("tt.synced." + app, JSON.stringify({ at: pend.at, h: hash(pend.data) })); }
-    s.removeItem("tt.pending." + app);
+    if (pend && pend.pid === pid) { put(s, app, pend.data); S(s, "setItem", "tt.synced." + app, JSON.stringify({ at: pend.at, h: hash(pend.data) })); }
+    S(s, "removeItem", "tt.pending." + app);
     return owner;
   }
+  // 받은 자료로 덮기 전에: 아직 못 올린 기기 자료(box = {data, h})가 있으면 tt.keep.<사람>.<앱>에 하나 남김(덮어씀)
+  function keep(s, pid, app, box, now) {
+    if (Object.keys(box.data).length && hash(box.data) !== box.h) S(s, "setItem", `tt.keep.${pid}.${app}`, JSON.stringify({ data: box.data, at: now }));
+  }
   // 서버 줄(row: {data, at} | null)과 기기 자료를 견줌: pull(서버 것이 새로움) | mark(내용이 같음) | push | none
-  // shortcut: last write wins if the same person plays on two devices at once, upgrade to per-key merge if it happens
+  // meta.sent: 화면을 떠날 때 keepalive로 보낸 자료의 해시(서버 시각은 모름). 서버 줄이 그것이면 내가 올린 것
+  // shortcut: last write wins if the same person plays on two devices at once (the losing device's unsent data is kept once in tt.keep), upgrade to per-key merge if it happens
   function plan({ meta, row, data }) {
     const h = hash(data);
+    if (row && meta.sent && row.at > (meta.at || 0) && hash(row.data) === meta.sent) meta = { at: row.at, h: meta.sent };
     if (row && row.at > (meta.at || 0)) return hash(row.data) === h ? "mark" : "pull";
     if (h === meta.h || (!row && !meta.at && !Object.keys(data).length)) return "none";
     return "push";
@@ -102,7 +114,7 @@
     out["chess.current"] = JSON.stringify(who.id);
     return { app: "chess", data: out };
   }
-  const STATE = { OWNS, clean, claim, plan, hash, grab, chessPeople, fromBackup };
+  const STATE = { OWNS, clean, claim, keep, plan, hash, grab, chessPeople, fromBackup };
   if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, ...STATE }; return; }
 
   // ── 기기 기록 ──
@@ -114,8 +126,8 @@
   const REST_IDEAS = [["물 마시고 오기", "r-water"], ["화장실 다녀오기", "r-toilet"], ["창밖 멀리 보기", "r-window"], ["엄마 아빠한테 가서 안아 달라고 하기", "r-hug"], ["기지개 쭉 펴기", "r-stretch"]];
   const restIdea = () => { const [text, icon] = REST_IDEAS[Math.floor(Date.now() / 864e5 * 2) % REST_IDEAS.length]; return { text, icon }; }; // shortcut: 반나절마다 바뀜, 실제로는 쉬는 횟수로 돌림
   const RESUMES = { chess: true, globe: true }; // 정말 이어지는 앱. 틈틈의 세계 APPS도 이걸 씀
-  const read = (k, d, s = localStorage) => { try { return JSON.parse(s.getItem(k)) ?? d; } catch { return d; } };
-  const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const read = (k, d, s = localStorage) => { try { return JSON.parse(S(s, "getItem", k)) ?? d; } catch { return d; } };
+  const write = (k, v) => { try { S(localStorage, "setItem", k, JSON.stringify(v)); } catch {} };
   const iso = ms => new Date(ms).toISOString();
   const dayStart = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return +d; };
   const DEV = read("tt.device", null) || (() => { const d = "d-" + Math.random().toString(36).slice(2, 10); write("tt.device", d); return d; })();
@@ -184,31 +196,47 @@
     if (!navigator.onLine) return;
     const sk = `tt.stash.${pid}.${app}`;
     const box = live ? { data: STATE.grab(localStorage, app), ...read("tt.synced." + app, {}) } : read(sk, null);
-    if (!box || (live && localStorage.getItem("tt.owner." + app) !== pid)) return;
+    if (!box || (live && S(localStorage, "getItem", "tt.owner." + app) !== pid)) return;
     const row = await cloudGet(pid, app);
     if (row === undefined) return;
-    const meta = { at: box.at, h: box.h }, step = plan({ meta, row, data: box.data });
+    const meta = { at: box.at, h: box.h, sent: box.sent }, step = plan({ meta, row, data: box.data });
     const save = m => live ? write("tt.synced." + app, m) : (read(sk, null) && write(sk, { ...read(sk, null), ...m }));
     if (step === "mark") save({ at: row.at, h: hash(box.data) });
     if (step === "pull") {
       const d = clean(app, row.data); if (!d) return;
+      keep(localStorage, pid, app, box, Date.now());
       if (!live) return write(sk, { data: d, at: row.at, h: hash(d) });
       write("tt.pending." + app, { pid, data: d, at: row.at });
       let again = true;
-      try { again = sessionStorage.getItem("tt.reloaded." + app) !== String(row.at); sessionStorage.setItem("tt.reloaded." + app, row.at); } catch {}
-      if (again) location.reload(); // 다음 읽기 때 claim()이 넣음. 같은 자료로는 한 번만
+      try { again = S(sessionStorage, "getItem", "tt.reloaded." + app) !== String(row.at); S(sessionStorage, "setItem", "tt.reloaded." + app, row.at); } catch {}
+      if (again) location.replace(location.pathname + location.search); // 다음 읽기 때 claim()이 넣음. 같은 자료로는 한 번만, # 없이
     }
     if (step === "push") { const at = await cloudPut(pid, app, box.data); if (at) save({ at, h: hash(box.data) }); }
   }
+  let tok = null; // 화면을 떠날 때(beacon) 바로 쓰려고 맞출 때마다 받아 둔 로그인 열쇠
   async function syncApp(app, pid) {
     if (syncing) return;
     syncing = true;
     try {
+      const c = !mocked() && await sb();
+      if (c) tok = (await c.auth.getSession()).data.session?.access_token || null;
       await syncOne(app, pid, true);
-      const others = Array.from({ length: localStorage.length }, (_, i) => /^tt\.stash\.(.+)\.([a-z-]+)$/.exec(localStorage.key(i)))
+      const others = Array.from({ length: localStorage.length }, (_, i) => /^tt\.stash\.(.+)\.([a-z-]+)$/.exec(S(localStorage, "key", i)))
         .filter(m => m && m[2] === app && m[1] !== pid).map(m => m[1]);
       for (const o of others) await syncOne(app, o, false); // 다른 사람 보관함 중 못 보낸 것
     } catch {} finally { syncing = false; }
+  }
+  // 화면을 떠날 때: 기다릴 수 없어 keepalive로 한 번에 보냄. 서버 시각은 모르니 보낸 것의 해시만 tt.synced.sent에 적음(plan이 알아봄)
+  function beacon(app, pid) {
+    const data = STATE.grab(localStorage, app), meta = read("tt.synced." + app, {});
+    const body = JSON.stringify({ profile_id: pid, app, data });
+    if (hash(data) === meta.h || mocked() || !tok || !window.CLOUD || !navigator.onLine || S(localStorage, "getItem", "tt.owner." + app) !== pid
+      || new Blob([body]).size > 60000) return syncApp(app, pid); // keepalive는 64KB까지
+    try {
+      fetch(`${CLOUD.url}/rest/v1/app_state?on_conflict=profile_id,app`, { method: "POST", keepalive: true, body, headers: {
+        apikey: CLOUD.key, Authorization: "Bearer " + tok, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" } }).catch(() => {});
+      write("tt.synced." + app, { ...meta, sent: hash(data) });
+    } catch { syncApp(app, pid); }
   }
 
   let flushing = false;
@@ -219,9 +247,12 @@
       const c = await sb(); if (!c) return;
       for (const r of journal().filter(r => r.dirty)) {
         const e = r.e ?? Date.now();
-        const { data, error } = r.id
-          ? await c.from("play_log").update({ ended_at: iso(e) }).eq("id", r.id).select("id")
-          : await c.from("play_log").insert({ profile_id: r.p, app: r.app, kind: r.kind, started_at: iso(r.s), ended_at: iso(e), device: DEV }).select("id").single();
+        const row = { profile_id: r.p, app: r.app, kind: r.kind, started_at: iso(r.s), ended_at: iso(e), device: DEV };
+        // 다시 보내도(앞 응답을 못 받았을 때) 한 줄: play_log_once(profile_id, device, started_at)에 맞으면 그 줄 id를 돌려받음
+        let res = r.id ? await c.from("play_log").update({ ended_at: iso(e) }).eq("id", r.id).select("id")
+          : await c.from("play_log").upsert(row, { onConflict: "profile_id,device,started_at" }).select("id").single();
+        if (res.error?.code === "42P10") res = await c.from("play_log").insert(row).select("id").single(); // shortcut: 서버에 play_log_once가 아직 없으면 예전처럼, setup.sql을 돌리면 안 씀
+        const { data, error } = res;
         // 지워진 프로필·잘못된 값: 다시 보내도 안 되니 버림. 나머지(인터넷·로그인)는 다음에 다시
         if (error) { if (/^(23503|22P02|23514)$/.test(error.code)) patch(r.k, x => { x.dirty = false; }); else break; continue; }
         patch(r.k, x => { if (!x.id) x.id = data.id; if ((x.e ?? 0) <= e) x.dirty = false; });
@@ -314,7 +345,8 @@
   const SAPP = { chess: "chess", globe: "globe", maze: "maze" }[APP()] || "english-tv";
   const early = document.readyState === "loading" && !document.currentScript?.defer;
   if (early && profile()) {
-    try { claim(localStorage, SAPP, profile().id, Date.now()); } catch {} // 저장공간이 꽉 차도 앱은 열림
+    let ss = null; try { ss = sessionStorage; } catch {}
+    try { claim(localStorage, SAPP, profile().id, Date.now(), ss); } catch {} // 저장공간이 꽉 차도 앱은 열림
     document.documentElement.dataset.ttProfile = ""; // 앱 안 사람 바꾸기는 숨김 (사람은 틈틈의 세계가 정함)
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inApp); else inApp();
@@ -390,54 +422,61 @@
       veil.setAttribute("role", "dialog"); veil.setAttribute("aria-modal", "true");
     }
     shown = key;
+    // 덮개 뒤에서 영상·소리가 계속 나지 않게. 유튜브는 앱이 iframe 주소에 enablejsapi=1을 붙여야 들음. 앱은 tt:pause로 따로 멈출 수 있음
+    document.querySelectorAll("video,audio").forEach(m => { try { m.pause(); } catch {} });
+    document.querySelectorAll("iframe").forEach(f => { if (/youtube/.test(f.src)) try { f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', "*"); } catch {} });
+    dispatchEvent(new Event("tt:pause"));
     veil.innerHTML = `<div class="tt-sheet">${html}<div class="tt-btns">${btns.map((b, i) => `<button type="button" class="${i ? "" : "tt-go"}" data-i="${i}">${b[0]}</button>`).join("")}</div></div>`;
     veil.onclick = e => { const b = e.target.closest("[data-i]"); if (b) btns[b.dataset.i][1](); };
     document.body.appendChild(veil);
     veil.querySelector("button").focus({ preventScroll: true });
   }
   const uncover = () => { if (veil) veil.remove(); shown = ""; };
+  // 셈: 보이고, 덮개가 없고, 앱이 쉬는 화면(data-tt-idle, 예: TV 끝·멈춤 화면)이 아닐 때만 놀이 줄을 열어 둠
+  const idle = () => document.documentElement.hasAttribute("data-tt-idle");
+  const count = () => { if (!document.hidden && !shown && !idle()) { if (!cur) open(p, APP()); } else close(); };
+  const resume = () => { uncover(); count(); };
   const hub = () => { close(); flush(); sent = false; try { sessionStorage.removeItem("tt.bounce"); } catch {} location.replace("/kids-hub/"); };
   const resumeLine = t => RESUMES[APP()] ? t : "";
 
-  function check() {
-    if (document.hidden) return;
+  function check() { if (!document.hidden) { judge(); count(); } }
+  function judge() {
     if (p.kind !== "child") {
       const n = nag({ rows: rowsFor(p.id, dayStart(1)), now: Date.now(), ack: read("tt.nag", null) });
       if (!n.due) return shown === "nag" || uncover();
       const ack = () => write("tt.nag", { start: n.start, at: n.cont });
       return cover("nag", `<h2>25분 지났어요<br>잠깐 쉬어 가요</h2><p>눈도 쉬고 물도 한 잔</p>`,
-        [["쉬기", () => { ack(); hub(); }], ["계속하기", () => { ack(); uncover(); }]]);
+        [["쉬기", () => { ack(); hub(); }], ["계속하기", () => { ack(); resume(); }]]);
     }
     const s = today(p);
-    if (s.state === "play") { if (shown) uncover(); if (!cur) open(p, APP()); return; }
-    if (BLOCKED[s.state]) close(); // 더는 세지 않음
+    if (s.state === "play") return shown && uncover(); // play가 아니면 count()가 줄을 닫음(덮개가 떠 있는 동안 세지 않음)
     if (s.state === "ask" && !s.last) return cover("ask", `${dial(s.daily ? s.left / s.daily : 0)}<h2>20분 놀았어요<br>잠깐 쉬어 갈까?</h2>
       <p>쉬고 나면 ${Math.round(s.more)}분 더 놀아요${resumeLine("<br>다음에 이어서 할 수 있어")}</p>`,
-      [["바로 쉬기", () => { startRest(p); hub(); }], ["이 판 끝내고", () => { extend(p); uncover(); }]]);
-    if (s.state === "ask") return cover("ask", `${dial(0)}<h2>오늘 놀이 시간을 다 썼어요<br>마지막 이야기 보러 갈까?</h2>
+      [["바로 쉬기", () => { startRest(p); hub(); }], ["이 판 끝내고", () => { extend(p); resume(); }]]);
+    if (s.state === "ask") return cover("asklast", `${dial(0)}<h2>오늘 놀이 시간을 다 썼어요<br>마지막 이야기 보러 갈까?</h2>
       <p>${resumeLine("다음에 이어서 할 수 있어")}</p>`,
-      [["이야기 보러 가기", hub], ["이 판 끝내고", () => { extend(p); uncover(); }]]);
+      [["이야기 보러 가기", hub], ["이 판 끝내고", () => { extend(p); resume(); }]]);
     if (s.state === "rest") { const r = restIdea(); return cover("rest", `<svg class="tt-rest" aria-hidden="true"><use href="/kids-hub/shared/icons.svg#${r.icon}"/></svg><h2>${r.text}</h2><p>쉬는 시간이에요 · ${Math.ceil(s.restLeft)}분 쉬고 또 놀아요${resumeLine("<br>다음에 이어서 할 수 있어")}</p>`, [["쉬러 가기", hub]]); }
     if (s.state === "last") return cover("last", `${dial(0)}<h2>이제 이야기 시간이에요</h2><p>오늘의 마지막 이야기가 기다려요</p>`, [["이야기 보러 가기", hub]]);
     cover("done", `${dial(0)}<h2>오늘은 여기까지</h2><p>내일 또 만나요</p>`, [["첫 화면으로", hub]]);
   }
 
-  const start = () => { if (!cur && !BLOCKED[shown]) open(p, APP()); check(); };
-  start();
-  setInterval(() => { if (!document.hidden) { tickRow(APP()); check(); } }, 10000);
+  check();
+  setInterval(() => { if (!document.hidden) { if (!idle()) tickRow(APP()); check(); } }, 10000);
   setInterval(flush, 60000);
   refresh(p).then(check);
+  new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tt-idle"] });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) { close(); flush(); } else { start(); refresh(p).then(check); }
+    if (document.hidden) { close(); flush(); } else { check(); refresh(p).then(check); }
   });
   addEventListener("pagehide", () => { close(); flush(); });
 
   // 진도 올리기: 열 때 서버와 맞추고, 2분마다·화면을 떠날 때 바뀐 것만. 실패하면 다음에 다시
   if (!early) return;
-  const up = () => syncApp(SAPP, p.id);
+  const up = () => syncApp(SAPP, p.id), bye = () => beacon(SAPP, p.id);
   up();
   setInterval(up, 2 * MIN);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) up(); });
-  addEventListener("pagehide", up);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) bye(); });
+  addEventListener("pagehide", bye);
   }
 })();

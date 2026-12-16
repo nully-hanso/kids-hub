@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 const ctx = {};
 vm.runInNewContext(readFileSync(new URL("./tt.js", import.meta.url), "utf8"), ctx);
-const { claim, plan, hash, grab, fromBackup, chessPeople, clean } = ctx.TT_RULES;
+const { claim, keep, plan, hash, grab, fromBackup, chessPeople, clean } = ctx.TT_RULES;
 
 class Fake { // localStorage 흉내
   constructor(o = {}) { this.m = new Map(Object.entries(o)); }
@@ -63,6 +63,33 @@ assert.equal(plan({ meta: { at: 20, h: "old" }, row: { data: {}, at: 20 }, data:
 assert.equal(plan({ meta: { at: 20, h }, row: { data: {}, at: 20 }, data: d }), "none");
 assert.equal(plan({ meta: {}, row: null, data: {} }), "none"); // 새 사람 빈 칸은 안 올림
 assert.equal(plan({ meta: {}, row: null, data: d }), "push");
+// 화면을 떠날 때 keepalive로 보냄(sent, 서버 시각 모름): 그대로 다시 열면 none, 몰라도 mark. 그 뒤 더 놀았으면 pull이 아니라 push
+assert.equal(plan({ meta: { at: 10, h: "old", sent: h }, row: { data: d, at: 20 }, data: d }), "none");
+assert.equal(plan({ meta: { at: 10, h: "old", sent: h }, row: { data: d, at: 20 }, data: { prog: "3" } }), "push");
+assert.equal(plan({ meta: { at: 10, h: "old" }, row: { data: d, at: 20 }, data: { prog: "3" } }), "pull"); // sent가 없으면 다른 기기 것으로 봄
+assert.equal(plan({ meta: { at: 10, h: "old", sent: "zz" }, row: { data: d, at: 20 }, data: { prog: "3" } }), "pull"); // 보낸 것이 안 들어감
+
+// 4-1. 덮기 전에 못 올린 자료는 tt.keep에 하나(덮어씀). 올린 그대로거나 비었으면 남기지 않음
+s = new Fake();
+keep(s, "A", "maze", { data: d, h }, 1); assert.equal(s.getItem("tt.keep.A.maze"), null);
+keep(s, "A", "maze", { data: {}, h: "" }, 1); assert.equal(s.getItem("tt.keep.A.maze"), null);
+keep(s, "A", "maze", { data: { "maze-people": "1" }, h }, 5);
+keep(s, "A", "maze", { data: { "maze-people": "2" }, h }, 6);
+eq(P(s, "tt.keep.A.maze"), { data: { "maze-people": "2" }, at: 6 });
+
+// 4-2. 다른 스크립트가 Storage.prototype을 덮어써도(지구본 어른 테스트: hg… → hg…~test) 진짜 칸을 바꿔 끼움
+class Storage extends Fake {}
+const ctx2 = { Storage };
+vm.runInNewContext(readFileSync(new URL("./tt.js", import.meta.url), "utf8"), ctx2);
+const raw = Storage.prototype.getItem;
+Storage.prototype.getItem = function (k) { return raw.call(this, k.startsWith("hg") ? k + "~test" : k); };
+Storage.prototype.setItem = () => { throw new Error("덮어쓴 setItem을 씀"); };
+s = new Storage({ "tt.owner.globe": "A", "hg-quiz": "A's", "hg-quiz~test": "test", "tt.stash.B.globe": J({ data: { "hg-quiz": "B's" }, at: 3, h: "b" }) });
+const ss = new Storage({ "hg-view": "x", "tt.picked": "1" });
+ctx2.TT_RULES.claim(s, "globe", "B", 1, ss);
+assert.equal(s.m.get("hg-quiz"), "B's");
+eq(JSON.parse(s.m.get("tt.stash.A.globe")).data, { "hg-quiz": "A's", "hg-quiz~test": "test" });
+eq(ss.obj(), { "tt.picked": "1" }); // 사람이 바뀌면 지구본 보던 자리(sessionStorage hg…)는 지움
 
 // 5. 칸 목록·믿을 수 없는 자료
 eq(clean("english-tv", { prog: "1", "chess.mute": "x", tt: "y" }), { prog: "1" });

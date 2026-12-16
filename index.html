@@ -683,7 +683,7 @@ function editForm(p) {
   };
 }
 
-// 진도 백업 파일(backup.js가 만든 진도백업-*.json)을 한 사람의 서버 진도로. 엄마 아빠 화면 안에서만
+// 진도 백업 파일(각 앱의 backup.js가 만든 진도백업-*.json)을 한 사람의 서버 진도로. 엄마 아빠 화면 안에서만
 const STATE_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", "english-tv": "영어 TV", maze: "선택해 미로" };
 function importForm() {
   let file = null;
@@ -736,7 +736,15 @@ function importForm() {
 
 const ACTS = {
   who: () => picker(),
-  pick: b => { setActive(picker.list.find(p => p.id === b.dataset.id)); sessionStorage.setItem("tt.picked", "1"); home(); },
+  async pick(b) {
+    const p = picker.list.find(x => x.id === b.dataset.id);
+    // 어른 프로필은 제한이 없어서 비밀번호로 확인. 인터넷 없이 지난 목록으로 열었으면(user 없음) 확인할 수 없어 못 고름
+    if (p.kind === "parent") {
+      if (!user) return notice("어른 프로필은 인터넷이 연결되면 고를 수 있어요", picker);
+      if (!await pinPad({ head: `${esc(p.name)} 확인`, sub: "비밀번호 6자리를 눌러 주세요", check: checkPin })) return picker();
+    }
+    setActive(p); sessionStorage.setItem("tt.picked", "1"); home();
+  },
   close: () => leave(),
   rest: () => { TT.startRest(active()); paint(); },
   extend: () => { TT.extend(active()); paint(); },
@@ -765,7 +773,7 @@ const ACTS = {
   },
 };
 
-// shortcut: ?mock=…&go=pin|parent|edit|new|home 는 화면 확인용(localhost의 mock에서만)
+// shortcut: ?mock=…&go=pin|parent|edit|new|home|adult 는 화면 확인용(localhost의 mock에서만)
 const GO = FAMILY.mock && new URLSearchParams(location.search).get("go");
 boot().then(() => GO && ({
   pin: ACTS.parent,
@@ -774,6 +782,7 @@ boot().then(() => GO && ({
   new: () => parentArea().then(() => editForm(null)),
   import: () => parentArea().then(() => importForm()),
   home: () => ACTS.pick({ dataset: { id: picker.list[0].id } }),
+  adult: () => ACTS.pick({ dataset: { id: picker.list.find(p => p.kind === "parent").id } }),
 })[GO]?.());
 </script>
 </body>

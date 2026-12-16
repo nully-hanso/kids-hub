@@ -35,6 +35,11 @@ create table if not exists public.play_log (
   device text check (device is null or char_length(device) <= 40)
 );
 create index if not exists play_log_profile_time on public.play_log (profile_id, started_at desc);
+-- 같은 기록을 두 번 보내도(응답을 못 받아 다시 보낼 때) 한 줄만. 이미 겹친 줄은 끝 시각이 가장 늦은 것(같으면 나중 것) 하나만 남기고 지운 뒤 잠금
+delete from public.play_log a using public.play_log b
+  where a.profile_id = b.profile_id and a.device = b.device and a.started_at = b.started_at
+    and (coalesce(a.ended_at, a.started_at), a.id) < (coalesce(b.ended_at, b.started_at), b.id);
+create unique index if not exists play_log_once on public.play_log (profile_id, device, started_at);
 
 -- 내 가족 프로필인가
 create or replace function public.is_my_profile(pid uuid)
