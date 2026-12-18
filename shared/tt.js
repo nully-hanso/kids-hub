@@ -95,7 +95,9 @@
   // shortcut: last write wins if the same person plays on two devices at once (the losing device's unsent data is kept once in tt.keep), upgrade to per-key merge if it happens
   function plan({ meta, row, data }) {
     const h = hash(data);
-    if (row && meta.sent && row.at > (meta.at || 0) && hash(row.data) === meta.sent) meta = { at: row.at, h: meta.sent };
+    // sent는 최근 몇 번 보낸 것(옛 자료는 글자 하나). iPhone은 떠날 때 보낸 것이 자주 빠져서, 앞에 보낸 것이 서버에 남아도 내 것으로 알아봄
+    const sent = [].concat(meta.sent || []);
+    if (row && row.at > (meta.at || 0) && sent.includes(hash(row.data))) meta = { at: row.at, h: hash(row.data) };
     if (row && row.at > (meta.at || 0)) return hash(row.data) === h ? "mark" : "pull";
     if (h === meta.h || (!row && !meta.at && !Object.keys(data).length)) return "none";
     return "push";
@@ -200,7 +202,7 @@
     const row = await cloudGet(pid, app);
     if (row === undefined) return;
     const meta = { at: box.at, h: box.h, sent: box.sent }, step = plan({ meta, row, data: box.data });
-    const save = m => live ? write("tt.synced." + app, m) : (read(sk, null) && write(sk, { ...read(sk, null), ...m }));
+    const save = m => live ? write("tt.synced." + app, { ...read("tt.synced." + app, {}), ...m }) : (read(sk, null) && write(sk, { ...read(sk, null), ...m }));
     if (step === "mark") save({ at: row.at, h: hash(box.data) });
     if (step === "pull") {
       const d = clean(app, row.data); if (!d) return;
@@ -235,7 +237,7 @@
     try {
       fetch(`${CLOUD.url}/rest/v1/app_state?on_conflict=profile_id,app`, { method: "POST", keepalive: true, body, headers: {
         apikey: CLOUD.key, Authorization: "Bearer " + tok, "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" } }).catch(() => {});
-      write("tt.synced." + app, { ...meta, sent: hash(data) });
+      write("tt.synced." + app, { ...meta, sent: [...[].concat(meta.sent || []), hash(data)].slice(-5) });
     } catch { syncApp(app, pid); }
   }
 

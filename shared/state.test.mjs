@@ -68,6 +68,9 @@ assert.equal(plan({ meta: { at: 10, h: "old", sent: h }, row: { data: d, at: 20 
 assert.equal(plan({ meta: { at: 10, h: "old", sent: h }, row: { data: d, at: 20 }, data: { prog: "3" } }), "push");
 assert.equal(plan({ meta: { at: 10, h: "old" }, row: { data: d, at: 20 }, data: { prog: "3" } }), "pull"); // sent가 없으면 다른 기기 것으로 봄
 assert.equal(plan({ meta: { at: 10, h: "old", sent: "zz" }, row: { data: d, at: 20 }, data: { prog: "3" } }), "pull"); // 보낸 것이 안 들어감
+// iPhone: 첫 번째 보낸 것만 서버에 들어가고 두 번째는 빠짐 → 내 옛 자료로 덮지(pull) 말고 지금 것을 올림(push)
+assert.equal(plan({ meta: { at: 10, h: "old", sent: [h, "zz"] }, row: { data: d, at: 20 }, data: { prog: "3" } }), "push");
+assert.equal(plan({ meta: { at: 10, h: "old", sent: ["zz"] }, row: { data: d, at: 20 }, data: { prog: "3" } }), "pull"); // 다른 기기 것은 그대로 받음
 
 // 4-1. 덮기 전에 못 올린 자료는 tt.keep에 하나(덮어씀). 올린 그대로거나 비었으면 남기지 않음
 s = new Fake();
