@@ -208,6 +208,9 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 .plog > li { display: grid; gap: 4px; }
 .plog b { font-weight: 400; font-size: 24px; }
 .plog > li > span, .plog .dim { font-size: 18px; color: var(--dim); }
+.plog fieldset { border: 0; padding: 0; margin: 6px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.plog legend { float: left; width: 100%; font-size: 18px; color: var(--dim); }
+.plog .seg span { height: 52px; padding: 0 16px; font-size: 20px; }
 .plog ul { list-style: none; padding: 0; display: grid; gap: 2px; }
 .plog ul li { display: flex; justify-content: space-between; gap: 12px; font-size: 19px; padding: 6px 0; box-shadow: inset 0 -1px 0 var(--track); }
 
@@ -639,9 +642,13 @@ async function parentArea(msg = "", focus = "") {
   $("#plog").innerHTML = fam.map(p => {
     const apps = Object.entries(m[p.id] || {}).filter(([, x]) => x >= .5).sort((a, b) => b[1] - a[1]);
     const total = apps.filter(([k]) => k !== "story").reduce((t, [, x]) => t + x, 0);
-    return `<li><b>${esc(p.name)}</b><span>${apps.length ? `놀이 ${mins(total)}${p.kind === "child" ? ` / 하루 ${p.daily_minutes ?? 40}분` : ""}` : "오늘은 아직 없어요"}</span>
+    const more = p.kind === "child" ? TT.bonusOf(p.id) : 0;
+    return `<li><b>${esc(p.name)}</b><span>${apps.length ? `놀이 ${mins(total)}${p.kind === "child" ? ` / 하루 ${p.daily_minutes ?? 40}분${more ? ` + 오늘만 ${more}분` : ""}` : ""}` : "오늘은 아직 없어요"}</span>
+      ${p.kind === "child" ? `<fieldset class="seg"><legend>오늘만 더 주기</legend>${[0, 10, 20, 30].map(m => `<label><input type="radio" name="bonus${p.id}" data-id="${p.id}" value="${m}" ${m === more ? "checked" : ""}><span>${m ? `+${m}분` : "안 줘요"}</span></label>`).join("")}</fieldset>` : ""}
       ${apps.length ? `<ul>${apps.map(([k, x]) => `<li><span>${esc(LOG_NAMES[k] || k)}</span><span>${mins(x)}</span></li>`).join("")}</ul>` : ""}</li>`;
   }).join("");
+  // 특별한 날 어른이 미리 주는 시간. 이 기기에만, 그날만(다음 날 저절로 사라짐)
+  $("#plog").onchange = e => { const i = e.target; if (i.dataset.id) { TT.setBonus(i.dataset.id, +i.value); parentArea(+i.value ? `오늘만 ${i.value}분 더 줬어요` : "오늘 더 준 시간을 뺐어요"); } };
 }
 const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", tv: "영어 TV", story: "마지막 이야기" };
 

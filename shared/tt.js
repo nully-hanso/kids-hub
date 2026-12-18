@@ -17,22 +17,23 @@
   // ── 규칙: 순수 함수. node kids-hub/shared/tt.test.mjs 로 확인 ──
   // rows: 오늘 기록 [{kind:'play'|'rest'|'story', s, e}] (ms, e 없으면 지금까지). grace: {at, until} "이 판 끝내고"
   // state: play | ask(경계에서 물어봄) | due(더 놀기 5분 끝, 바로 쉬기 시작) | rest | last(이야기 볼 차례) | done
-  function decide({ kind, daily, rows, now, grace }) {
+  function decide({ kind, daily, bonus, rows, now, grace }) {
     const of = k => rows.filter(r => r.kind === k);
     const used = of("play").reduce((t, r) => t + Math.max(0, Math.min(r.e ?? now, now) - r.s), 0) / MIN;
     if (kind !== "child") return { state: "play", used };
-    const D = daily ?? 40, base = { used, daily: D, left: Math.max(0, D - used) };
+    // bonus: 어른이 엄마 아빠 탭에서 오늘만 더 준 분. 끝에 붙고, 그 안에는 쉬는 시간이 없음. 이야기를 이미 봤으면 끝날 때 바로 done
+    const D = daily ?? 40, T = D + (bonus || 0), base = { used, daily: T, left: Math.max(0, T - used) };
     const rests = of("rest").map(r => r.s).sort((a, b) => a - b), lastRest = rests[rests.length - 1];
     if (lastRest != null && now < lastRest + REST * MIN) return { ...base, state: "rest", restLeft: (lastRest + REST * MIN - now) / MIN };
-    const need = Math.min(Math.floor(used / BLOCK), Math.max(1, Math.ceil(D / BLOCK)) - 1); // 지나온 쉬는 경계 수
+    const R = Math.max(1, Math.ceil(D / BLOCK)) - 1, need = Math.min(Math.floor(used / BLOCK), R); // 쉬는 경계 수, 지나온 것
     let at; // 지금 걸린 경계: "last" 또는 몇 번째 쉬기
-    if (used >= D) { if (of("story").length) return { ...base, state: "done" }; at = "last"; }
+    if (used >= T) { if (of("story").length) return { ...base, state: "done" }; at = "last"; }
     else if (rests.length < need) at = need;
     else return { ...base, state: "play" };
     const until = grace && grace.at === at ? grace.until : 0;
     if (until > now) return { ...base, state: "play", at, graceLeft: (until - now) / MIN };
     if (until) return { ...base, state: at === "last" ? "last" : "due", at };
-    return { ...base, state: "ask", at, last: at === "last", more: at === "last" ? 0 : Math.min(BLOCK, D - at * BLOCK) };
+    return { ...base, state: "ask", at, last: at === "last", more: at === "last" ? 0 : at < R ? BLOCK : T - at * BLOCK };
   }
   // 어른: 5분 넘게 쉰 적 없이 이어진 놀이 시간. ack = {start, at} 마지막으로 "계속하기"를 누른 때
   function nag({ rows, now, ack }) {
@@ -283,7 +284,9 @@
     startRest(p); // 5분 더 놀기가 끝남: 쉬는 시간 시작
     return today(p);
   }
-  const args = p => ({ kind: p.kind, daily: p.daily_minutes });
+  const bonusOf = id => { const b = read("tt.bonus", {})[id]; return b && b.day === dayStart() ? b.min : 0; }; // 그날만, 다음 날이면 0
+  const setBonus = (id, min) => { const all = read("tt.bonus", {}); for (const k in all) if (all[k].day !== dayStart()) delete all[k]; if (min) all[id] = { day: dayStart(), min }; else delete all[id]; write("tt.bonus", all); };
+  const args = p => ({ kind: p.kind, daily: p.daily_minutes, bonus: bonusOf(p.id) });
   function startRest(p) { const now = Date.now(); add({ p: p.id, app: "hub", kind: "rest", s: now, e: now + REST * MIN }); flush(); }
   function extend(p) { const s = today(p); write("tt.grace", { p: p.id, day: dayStart(), at: s.at, until: Date.now() + GRACE * MIN }); }
   // 14일 동안 앱마다 {min, last}
@@ -328,7 +331,7 @@
     return () => { clearInterval(t); tickRow("story"); close(); flush(); };
   }
 
-  window.TT = { decide, nag, today, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut };
+  window.TT = { decide, nag, today, bonusOf, setBonus, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut };
 
   // ── 각 앱 안에서 (틈틈의 세계는 여기서 끝: 돌려보내기·재기 없음) ──
   const path = location.pathname;

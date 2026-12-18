@@ -46,6 +46,17 @@ const full = [{ kind: "play", s: T0, e: T0 + 40 * M }, { kind: "rest", s: T0 - 6
 assert.equal(decide({ kind: "child", daily: null, rows: full, now: T0 + 50 * M, grace: null }).last, true);
 assert.equal(decide({ kind: "child", daily: null, rows: full, now: T0 + 50 * M, grace: { at: "last", until: T0 + 45 * M } }).state, "last");
 assert.equal(decide({ kind: "child", daily: null, rows: [...full, { kind: "story", s: T0 + 50 * M }], now: T0 + 51 * M }).state, "done");
+// 오늘만 더 준 시간: 끝에 붙고 그 안엔 쉬기 없음, 이야기를 이미 봤으면 끝날 때 done
+const rest20 = { kind: "rest", s: T0 + 20 * M };
+let x = decide({ kind: "child", daily: 40, bonus: 20, rows: [{ kind: "play", s: T0, e: T0 + 20 * M }], now: T0 + 20 * M });
+assert.equal(x.state, "ask"); assert.equal(x.more, 40); assert.equal(x.daily, 60);
+assert.equal(decide({ kind: "child", daily: 40, bonus: 20, rows: [{ kind: "play", s: T0, e: T0 + 50 * M }, rest20], now: T0 + 50 * M }).state, "play");
+x = decide({ kind: "child", daily: 40, bonus: 20, rows: [{ kind: "play", s: T0, e: T0 + 60 * M }, rest20], now: T0 + 60 * M });
+assert.equal(x.state, "ask"); assert.equal(x.last, true);
+const watched = [{ kind: "play", s: T0, e: T0 + 40 * M }, rest20, { kind: "story", s: T0 + 41 * M }];
+assert.equal(decide({ kind: "child", daily: 40, bonus: 10, rows: watched, now: T0 + 42 * M }).state, "play");
+assert.equal(decide({ kind: "child", daily: 40, bonus: 10, rows: [...watched, { kind: "play", s: T0 + 42 * M, e: T0 + 52 * M }], now: T0 + 52 * M }).state, "done");
+assert.equal(decide({ kind: "child", daily: 30, rows: [{ kind: "play", s: T0, e: T0 + 20 * M }], now: T0 + 20 * M }).more, 10);
 // 열린 줄(e 없음)은 지금까지로 셈
 assert.equal(decide({ kind: "child", daily: 40, rows: [{ kind: "play", s: T0 }], now: T0 + 12 * M }).used, 12);
 // 어른은 막지 않음
