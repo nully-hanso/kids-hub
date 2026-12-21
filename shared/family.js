@@ -3,7 +3,7 @@
 (function () {
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   const MOCK = LOCAL && new URLSearchParams(location.search).get("mock");
-  const FIELDS = "id,name,kind,daily_minutes,picture,sort,created_at";
+  const FIELDS = "id,name,kind,daily_minutes,story,picture,sort,created_at";
   const offline = () => Object.assign(new Error("offline"), { offline: true });
   // 인터넷이 끊겨도 아이가 고를 수 있게 마지막 목록을 기기에 둬요
   const cache = list => (localStorage.setItem("tt.profiles", JSON.stringify(list)), list);

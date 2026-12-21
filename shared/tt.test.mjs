@@ -57,6 +57,11 @@ const watched = [{ kind: "play", s: T0, e: T0 + 40 * M }, rest20, { kind: "story
 assert.equal(decide({ kind: "child", daily: 40, bonus: 10, rows: watched, now: T0 + 42 * M }).state, "play");
 assert.equal(decide({ kind: "child", daily: 40, bonus: 10, rows: [...watched, { kind: "play", s: T0 + 42 * M, e: T0 + 52 * M }], now: T0 + 52 * M }).state, "done");
 assert.equal(decide({ kind: "child", daily: 30, rows: [{ kind: "play", s: T0, e: T0 + 20 * M }], now: T0 + 20 * M }).more, 10);
+// 마지막 이야기를 끈 아이: 경계에서 묻고(nostory), 더 놀기가 끝나면 last 없이 done
+x = decide({ kind: "child", daily: 40, story: false, rows: full, now: T0 + 50 * M });
+assert.equal(x.state, "ask"); assert.equal(x.nostory, true);
+assert.equal(decide({ kind: "child", daily: 40, story: false, rows: full, now: T0 + 50 * M, grace: { at: "last", until: T0 + 45 * M } }).state, "done");
+assert.equal(decide({ kind: "child", daily: 40, story: false, rows: [{ kind: "play", s: T0, e: T0 + 20 * M }], now: T0 + 20 * M }).nostory, false); // 쉬는 경계는 그대로
 // 열린 줄(e 없음)은 지금까지로 셈
 assert.equal(decide({ kind: "child", daily: 40, rows: [{ kind: "play", s: T0 }], now: T0 + 12 * M }).used, 12);
 // 어른은 막지 않음

@@ -340,7 +340,7 @@ function renderHome(p) {
 }
 
 // 누르면 그 앱으로. 아침 극장·영+튜브는 같은 영어 TV 앱(첫 화면에서 문을 고름)
-const URLS = { chess: "../chess-trainer/", globe: "../history-globe/", theater: "../kids-english-tv/", morning: "../kids-english-tv/", maze: "../kids-maze/" };
+const URLS = { chess: "../chess-trainer/", globe: "../history-globe/", theater: "../kids-english-tv/?m=theater", morning: "../kids-english-tv/?m=morning", maze: "../kids-maze/" };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-app]");
   if (b && URLS[b.dataset.app]) location.href = URLS[b.dataset.app];
@@ -402,7 +402,8 @@ function paint() {
   const p = active();
   if (!p || document.body.classList.contains("gated") || $(".storyv")) return;
   const child = p.kind === "child";
-  const s = forced || (child ? TT.today(p) : { state: "play" });
+  let s = forced || (child ? TT.today(p) : { state: "play" });
+  if (s.state === "ask" && s.nostory) s = { ...s, state: "done" }; // 이야기를 끈 아이는 첫 화면에서 바로 '오늘은 여기까지'(이 판 끝내기는 앱 안에서만)
   renderHome(p);
   $(".time").hidden = !child;
   if (child) setTime(s);
@@ -469,7 +470,7 @@ let fam = [];             // 엄마 아빠 화면의 프로필 목록
 let pinFails = 0, pinLockedUntil = 0; // 5번 틀리면 30초 쉬기 (메모리만)
 const read = (store, k) => { try { return JSON.parse(store.getItem(k)); } catch { return null; } };
 const active = () => read(localStorage, "tt.profile");
-const setActive = p => localStorage.setItem("tt.profile", JSON.stringify({ id: p.id, name: p.name, kind: p.kind, daily_minutes: p.daily_minutes, picture: p.picture }));
+const setActive = p => localStorage.setItem("tt.profile", JSON.stringify({ id: p.id, name: p.name, kind: p.kind, daily_minutes: p.daily_minutes, story: p.story, picture: p.picture }));
 const forget = () => { localStorage.removeItem("tt.profile"); sessionStorage.removeItem("tt.picked"); };
 
 function gate(html, { top = false, parent = false } = {}) {
@@ -619,7 +620,7 @@ async function parentArea(msg = "", focus = "") {
   try { fam = await FAMILY.profiles(); }
   catch (e) { return notice(why(e), () => parentArea()); }
   const row = (p, i) => `<li>${ava(p.picture)}
-    <div class="pname"><b>${esc(p.name)}</b><span>${p.kind === "child" ? `아이 · 하루 ${p.daily_minutes ?? 40}분` : "어른"}</span></div>
+    <div class="pname"><b>${esc(p.name)}</b><span>${p.kind === "child" ? `아이 · 하루 ${p.daily_minutes ?? 40}분${p.story === false ? " · 이야기 끔" : ""}` : "어른"}</span></div>
     <button class="icon" type="button" data-act="move" data-i="${i}" data-d="-1" aria-label="${esc(p.name)} 앞으로" ${i ? "" : "disabled"}>${UP}</button>
     <button class="icon" type="button" data-act="move" data-i="${i}" data-d="1" aria-label="${esc(p.name)} 뒤로" ${i < fam.length - 1 ? "" : "disabled"}>${DOWN}</button>
     <button class="plain" type="button" data-act="edit" data-i="${i}" aria-label="${esc(p.name)} 고치기">고치기</button></li>`;
@@ -663,19 +664,20 @@ function editForm(p) {
     <fieldset><legend>그림</legend><div class="pics">${Object.keys(ANIMALS).map(id => `<label class="pic"><input type="radio" name="picture" value="${id}" ${id === v.picture ? "checked" : ""}>${ava(id)}</label>`).join("")}</div></fieldset>
     <fieldset><legend>아이 · 어른</legend><div class="seg">${opt("kind", "child", "아이", v.kind)}${opt("kind", "parent", "어른", v.kind)}</div></fieldset>
     <fieldset class="mins"><legend>하루 놀이 시간</legend><div class="seg">${[20, 30, 40, 60].map(m => opt("minutes", m, m + "분", v.daily_minutes ?? 40)).join("")}</div></fieldset>
+    <fieldset class="mins"><legend>놀이가 끝나면 마지막 이야기</legend><div class="seg">${opt("story", "on", "봐요", v.story === false ? "off" : "on")}${opt("story", "off", "안 봐요", v.story === false ? "off" : "on")}</div></fieldset>
     <p class="rule" id="rule"></p>
     <p class="err" role="alert"></p>
     <div class="btns"><button class="go" type="submit">저장</button><button class="plain" type="button" id="cancel">취소</button>${p ? `<button class="plain del" type="button" id="del">지우기</button>` : ""}</div>
   </form>`);
   const f = $("#edit"), err = f.querySelector(".err");
-  const sync = () => { const child = f.kind.value === "child"; f.querySelector(".mins").hidden = !child; $("#rule").textContent = ruleText(f.kind.value); };
+  const sync = () => { const child = f.kind.value === "child"; f.querySelectorAll(".mins").forEach(x => { x.hidden = !child; }); $("#rule").textContent = ruleText(f.kind.value); };
   f.onchange = sync; sync();
   $("#cancel").onclick = () => parentArea();
   f.onsubmit = async e => {
     e.preventDefault();
     const name = f.pname.value.trim();
     if (!name || name.length > 20) { err.textContent = "이름을 1~20자로 적어 주세요"; return f.pname.focus(); }
-    const row = { name, kind: f.kind.value, picture: f.picture.value, daily_minutes: f.kind.value === "child" ? +f.minutes.value : null };
+    const row = { name, kind: f.kind.value, picture: f.picture.value, daily_minutes: f.kind.value === "child" ? +f.minutes.value : null, story: f.kind.value !== "child" || f.story.value === "on" };
     if (p) row.id = p.id; else row.sort = fam.reduce((m, x) => Math.max(m, x.sort + 1), 0);
     try {
       const saved = await FAMILY.save(row);

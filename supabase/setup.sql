@@ -99,3 +99,6 @@ grant select, insert, update, delete on public.tap_count to authenticated;
 drop trigger if exists tap_count_touch on public.tap_count;
 create trigger tap_count_touch before update on public.tap_count
   for each row execute function public.touch_updated_at();
+
+-- 5. 마지막 이야기 켜고 끄기(아이마다, 기본 켬). 끄면 놀이 시간이 끝날 때 이야기 없이 '오늘은 여기까지'
+alter table public.profiles add column if not exists story boolean not null default true;

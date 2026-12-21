@@ -17,7 +17,7 @@
   // ── 규칙: 순수 함수. node kids-hub/shared/tt.test.mjs 로 확인 ──
   // rows: 오늘 기록 [{kind:'play'|'rest'|'story', s, e}] (ms, e 없으면 지금까지). grace: {at, until} "이 판 끝내고"
   // state: play | ask(경계에서 물어봄) | due(더 놀기 5분 끝, 바로 쉬기 시작) | rest | last(이야기 볼 차례) | done
-  function decide({ kind, daily, bonus, rows, now, grace }) {
+  function decide({ kind, daily, bonus, story, rows, now, grace }) {
     const of = k => rows.filter(r => r.kind === k);
     const used = of("play").reduce((t, r) => t + Math.max(0, Math.min(r.e ?? now, now) - r.s), 0) / MIN;
     if (kind !== "child") return { state: "play", used };
@@ -32,8 +32,9 @@
     else return { ...base, state: "play" };
     const until = grace && grace.at === at ? grace.until : 0;
     if (until > now) return { ...base, state: "play", at, graceLeft: (until - now) / MIN };
-    if (until) return { ...base, state: at === "last" ? "last" : "due", at };
-    return { ...base, state: "ask", at, last: at === "last", more: at === "last" ? 0 : at < R ? BLOCK : T - at * BLOCK };
+    const nostory = story === false; // 엄마 아빠가 마지막 이야기를 끈 아이: 이야기 없이 바로 끝
+    if (until) return { ...base, state: at !== "last" ? "due" : nostory ? "done" : "last", at };
+    return { ...base, state: "ask", at, last: at === "last", nostory: at === "last" && nostory, more: at === "last" ? 0 : at < R ? BLOCK : T - at * BLOCK };
   }
   // 어른: 5분 넘게 쉰 적 없이 이어진 놀이 시간. ack = {start, at} 마지막으로 "계속하기"를 누른 때
   function nag({ rows, now, ack }) {
@@ -308,7 +309,7 @@
   }
   const bonusOf = id => { const b = read("tt.bonus", {})[id]; return b && b.day === dayStart() ? b.min : 0; }; // 그날만, 다음 날이면 0
   const setBonus = (id, min) => { const all = read("tt.bonus", {}); for (const k in all) if (all[k].day !== dayStart()) delete all[k]; if (min) all[id] = { day: dayStart(), min }; else delete all[id]; write("tt.bonus", all); };
-  const args = p => ({ kind: p.kind, daily: p.daily_minutes, bonus: bonusOf(p.id) });
+  const args = p => ({ kind: p.kind, daily: p.daily_minutes, bonus: bonusOf(p.id), story: p.story });
   function startRest(p) { const now = Date.now(); add({ p: p.id, app: "hub", kind: "rest", s: now, e: now + REST * MIN }); flush(); }
   function extend(p) { const s = today(p); write("tt.grace", { p: p.id, day: dayStart(), at: s.at, until: Date.now() + GRACE * MIN }); }
   // 14일 동안 앱마다 {min, last}
@@ -357,7 +358,8 @@
 
   // ── 각 앱 안에서 (틈틈의 세계는 여기서 끝: 돌려보내기·재기 없음) ──
   const path = location.pathname;
-  const tvMode = () => { const m = read("mode", null); return m === "morning" || m === "theater" ? m : "tv"; };
+  // 영어 TV는 입구 주소(?m=morning|theater)로 앱 이름을 정함. 옛 주소면 저장된 mode
+  const tvMode = () => { const m = new URLSearchParams(location.search).get("m") || read("mode", null); return m === "morning" || m === "theater" ? m : "tv"; };
   const APP = /\/chess-trainer\//.test(path) ? () => "chess" : /\/history-globe\//.test(path) ? () => "globe"
     : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-english-tv\//.test(path) ? tvMode : null;
   if (!APP || /\/kids-hub\//.test(path)) return;
@@ -491,6 +493,9 @@
     if (s.state === "ask" && !s.last) return cover("ask", `${dial(s.daily ? s.left / s.daily : 0)}<h2>20분 놀았어요<br>잠깐 쉬어 갈까?</h2>
       <p>쉬고 나면 ${Math.round(s.more)}분 더 놀아요${resumeLine("<br>다음에 이어서 할 수 있어")}</p>`,
       [["바로 쉬기", () => { startRest(p); hub(); }], ["이 판 끝내고", () => { extend(p); resume(); }]]);
+    if (s.state === "ask" && s.nostory) return cover("asklast", `${dial(0)}<h2>오늘 놀이 시간을 다 썼어요</h2>
+      <p>${resumeLine("다음에 이어서 할 수 있어")}</p>`,
+      [["첫 화면으로", hub], ["이 판 끝내고", () => { extend(p); resume(); }]]);
     if (s.state === "ask") return cover("asklast", `${dial(0)}<h2>오늘 놀이 시간을 다 썼어요<br>마지막 이야기 보러 갈까?</h2>
       <p>${resumeLine("다음에 이어서 할 수 있어")}</p>`,
       [["이야기 보러 가기", hub], ["이 판 끝내고", () => { extend(p); resume(); }]]);
