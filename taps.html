@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>누른 단추 · 틈틈의 세계</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">
+<link rel="stylesheet" href="shared/tt.css">
+<style>
+body{margin:0;background:var(--tt-bg);color:var(--tt-ink);font-family:var(--tt-ko);padding:var(--tt-sys) max(var(--tt-s4),env(safe-area-inset-right)) var(--tt-s6) max(var(--tt-s4),env(safe-area-inset-left))}
+header{display:flex;align-items:center;gap:var(--tt-s2);flex-wrap:wrap;margin-bottom:var(--tt-s4)}
+h1{font-size:var(--tt-t3);font-weight:400;margin:0;flex:1}
+.seg{display:flex;gap:var(--tt-s1);flex-wrap:wrap;margin-bottom:var(--tt-s3)}
+.seg button[aria-pressed="true"]{background:var(--tt-go);color:var(--tt-on-go);box-shadow:none}
+.note{color:var(--tt-dim);font-size:var(--tt-t1);line-height:1.5;margin:0 0 var(--tt-s4)}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:var(--tt-s3)}
+section{background:var(--tt-well);border-radius:var(--tt-r-board);padding:var(--tt-s3) var(--tt-s4)}
+h2{font-size:var(--tt-t2);font-weight:400;margin:0 0 var(--tt-s2);display:flex;justify-content:space-between}
+h2 small{color:var(--tt-dim);font-size:var(--tt-t1)}
+ol{list-style:none;margin:0;padding:0}
+li{display:grid;grid-template-columns:1fr auto;gap:var(--tt-s1) var(--tt-s2);align-items:center;font-size:var(--tt-t1);padding:var(--tt-s1) 0}
+li .bar{grid-column:1/-1;height:6px;border-radius:3px;background:var(--tt-track)}
+li .bar i{display:block;height:100%;border-radius:3px;background:var(--tt-ink)}
+li em{font-style:normal;color:var(--tt-dim)}
+.empty{color:var(--tt-dim);font-size:var(--tt-t1)}
+</style>
+</head>
+<body>
+<header><h1>누른 단추</h1><a class="tt-btn tt-bare" href="./">닫기</a></header>
+<div class="seg" id="who" role="group" aria-label="누구"></div>
+<div class="seg" id="span" role="group" aria-label="기간"></div>
+<p class="note" id="note">불러오는 중</p>
+<div class="apps" id="apps"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.1/dist/umd/supabase.js" integrity="sha384-FwcSWLQVADltHPNUvAcFYVAWQOxfo21+ooyn1d4/w2k41CctUzs4Fn9o3nO11RE7" crossorigin="anonymous"></script>
+<script src="shared/cloud-config.js"></script>
+<script src="shared/family.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", tv: "영어 TV", maze: "선택해 미로" };
+const SPANS = [["오늘", 0], ["7일", 6], ["30일", 29]];
+const day = back => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+let rows = [], people = [], who = "all", span = 6;
+
+// 가짜(localhost ?mock=1)일 때는 이 기기의 tt.taps를 그대로 읽음
+function localRows() {
+  let t = {}; try { t = JSON.parse(localStorage.getItem("tt.taps")) || {}; } catch {}
+  return Object.entries(t).map(([k, n]) => { const [profile_id, d, app, screen, label] = k.split("\t"); return { profile_id, day: d, app, screen, label, n }; });
+}
+async function load() {
+  if (!(await FAMILY.session())) { $("#note").textContent = "틈틈의 세계에서 먼저 로그인해 주세요"; return false; }
+  people = await FAMILY.profiles();
+  if (FAMILY.mock) { rows = localRows(); return true; }
+  const { data, error } = await FAMILY.sb.from("tap_count").select("profile_id,day,app,screen,label,n").gte("day", day(29)).limit(20000);
+  if (error) { $("#note").textContent = /tap_count/.test(error.message || "") || error.code === "42P01" || error.code === "PGRST205" ? "서버에 누름 표가 아직 없어요. supabase/setup.sql을 다시 실행해 주세요" : "불러오지 못했어요: " + (error.message || error.code); return false; }
+  rows = data; return true;
+}
+function seg(el, list, cur, set) {
+  el.innerHTML = list.map(([t, v]) => `<button class="tt-btn" type="button" aria-pressed="${v === cur}" data-v="${esc(v)}">${esc(t)}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (b) { set(b.dataset.v); paint(); } };
+}
+function paint() {
+  seg($("#who"), [["모두", "all"], ...people.map(p => [p.name, p.id])], who, v => { who = v; });
+  seg($("#span"), SPANS, String(span), v => { span = +v; });
+  const from = day(span), use = rows.filter(r => r.day >= from && (who === "all" || r.profile_id === who));
+  const byApp = {};
+  for (const r of use) { const a = byApp[r.app] || (byApp[r.app] = {}); const k = r.label + "\t" + r.screen; a[k] = (a[k] || 0) + r.n; }
+  const total = use.reduce((t, r) => t + r.n, 0);
+  $("#note").textContent = total ? `${total}번 눌렀어요. 앱마다 많이 누른 단추부터 보여요(기기를 합친 수).` : "이 기간에는 누른 기록이 없어요.";
+  $("#apps").innerHTML = Object.entries(byApp).sort((a, b) => sum(b[1]) - sum(a[1])).map(([app, m]) => {
+    const list = Object.entries(m).sort((a, b) => b[1] - a[1]), top = list[0][1];
+    return `<section><h2>${esc(NAMES[app] || app)}<small>${sum(m)}번</small></h2><ol>${list.slice(0, 40).map(([k, n]) => {
+      const [label, screen] = k.split("\t");
+      return `<li><span>${esc(label)}${screen && screen !== "index.html" ? ` <em>· ${esc(screen.replace(/\.html$/, ""))}</em>` : ""}</span><span>${n}</span><span class="bar"><i style="width:${Math.max(2, n / top * 100)}%"></i></span></li>`;
+    }).join("")}</ol>${list.length > 40 ? `<p class="empty">그 밖에 ${list.length - 40}개</p>` : ""}</section>`;
+  }).join("");
+}
+const sum = m => Object.values(m).reduce((t, n) => t + n, 0);
+load().then(ok => ok && paint()).catch(e => { $("#note").textContent = "불러오지 못했어요: " + (e.message || e); });
+</script>
+</body>
+</html>

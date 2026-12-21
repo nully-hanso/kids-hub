@@ -77,3 +77,14 @@ const b = [{ kind: "play", s: T0, e: T0 + 20 * M }, { kind: "play", s: T0 + 30 *
 assert.equal(nag({ rows: b, now: T0 + 50 * M }).due, false); // 10분 쉬었으니 20분째
 
 console.log("tt rules ok");
+
+// 누름 세기: 바뀐 것만 보내고, 30일 넘은 것은 버림
+{
+  const { tapDue, tapPrune } = ctx.TT_RULES;
+  const k = (d, l) => ["p1", d, "chess", "index.html", l].join("\t");
+  const taps = { [k("2026-12-16", "퍼즐")]: 3, [k("2026-12-16", "레슨")]: 1, [k("2026-10-01", "대국")]: 9 };
+  const sent = { [k("2026-12-16", "퍼즐")]: 3, [k("2026-12-16", "레슨")]: 0 };
+  assert.equal(JSON.stringify(tapDue(taps, sent, "2026-11-16")), JSON.stringify([[k("2026-12-16", "레슨"), 1]]));
+  assert.equal(Object.keys(tapPrune(taps, "2026-11-16")).length, 2);
+}
+console.log("tap rules ok");

@@ -631,6 +631,7 @@ async function parentArea(msg = "", focus = "") {
         <ul class="plist">${fam.map(row).join("")}</ul>
         <button class="go" type="button" data-act="edit">프로필 더하기</button></section>
       <section aria-labelledby="hLog"><h3 id="hLog">오늘 놀이 기록</h3><ul class="plog" id="plog"><li class="dim">불러오는 중</li></ul>
+        <button class="plain" type="button" data-act="taps">누른 단추 보기</button>
         <button class="plain" type="button" data-act="import">백업 가져오기</button>
         <button class="plain" type="button" data-act="changePin">비밀번호 6자리 바꾸기</button>
         <button class="plain" type="button" data-act="logout">이 기기에서 로그아웃</button></section>
@@ -762,6 +763,7 @@ const ACTS = {
   },
   edit: b => editForm(b.dataset.i ? fam[+b.dataset.i] : null),
   import: () => importForm(),
+  taps: () => { location.href = "taps.html" + (FAMILY.mock ? location.search : ""); },
   async move(b) {
     const i = +b.dataset.i, j = i + +b.dataset.d;
     [fam[i], fam[j]] = [fam[j], fam[i]];

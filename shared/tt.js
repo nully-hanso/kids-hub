@@ -117,8 +117,16 @@
     out["chess.current"] = JSON.stringify(who.id);
     return { app: "chess", data: out };
   }
+  // 누름 세기(tap_count): 키 "사람\t날짜\t앱\t화면\t단추" → 횟수. 보낸 뒤 값이 달라진 것만, 30일 넘은 것은 버림
+  const TAP_KEEP = 30;
+  function tapDue(taps, sent, oldest) {
+    const due = [];
+    for (const k in taps) { const day = k.split("\t")[1]; if (day >= oldest && taps[k] !== sent[k]) due.push([k, taps[k]]); }
+    return due;
+  }
+  function tapPrune(map, oldest) { const out = {}; for (const k in map) if (k.split("\t")[1] >= oldest) out[k] = map[k]; return out; }
   const STATE = { OWNS, clean, claim, keep, plan, hash, grab, chessPeople, fromBackup };
-  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, ...STATE }; return; }
+  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, tapDue, tapPrune, ...STATE }; return; }
 
   // ── 기기 기록 ──
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -132,6 +140,7 @@
   const read = (k, d, s = localStorage) => { try { return JSON.parse(S(s, "getItem", k)) ?? d; } catch { return d; } };
   const write = (k, v) => { try { S(localStorage, "setItem", k, JSON.stringify(v)); } catch {} };
   const iso = ms => new Date(ms).toISOString();
+  const dayKey = (back = 0) => { const d = new Date(dayStart(back)); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
   const dayStart = (back = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return +d; };
   const DEV = read("tt.device", null) || (() => { const d = "d-" + Math.random().toString(36).slice(2, 10); write("tt.device", d); return d; })();
   const profile = () => read("tt.profile", null);
@@ -260,7 +269,20 @@
         if (error) { if (/^(23503|22P02|23514)$/.test(error.code)) patch(r.k, x => { x.dirty = false; }); else break; continue; }
         patch(r.k, x => { if (!x.id) x.id = data.id; if ((x.e ?? 0) <= e) x.dirty = false; });
       }
+      await sendTaps(c);
     } catch {} finally { flushing = false; }
+  }
+  // 누름 세기 보내기. 표(tap_count)가 아직 없으면(setup.sql 안 돌림) 조용히 다음에
+  async function sendTaps(c) {
+    const oldest = dayKey(TAP_KEEP), taps = tapPrune(read("tt.taps", {}), oldest), sent = tapPrune(read("tt.taps.sent", {}), oldest);
+    write("tt.taps", taps); write("tt.taps.sent", sent);
+    const due = tapDue(taps, sent, oldest).slice(0, 500);
+    if (!due.length) return;
+    const rows = due.map(([k, n]) => { const [profile_id, day, app, screen, label] = k.split("\t"); return { profile_id, device: DEV, day, app, screen, label, n }; });
+    const { error } = await c.from("tap_count").upsert(rows, { onConflict: "profile_id,device,day,app,screen,label" });
+    if (error) { if (/^(23503|22P02|23514)$/.test(error.code)) due.forEach(([k, n]) => { sent[k] = n; }); else return; } // 지워진 프로필 등은 버림
+    else due.forEach(([k, n]) => { sent[k] = n; });
+    write("tt.taps.sent", { ...read("tt.taps.sent", {}), ...sent });
   }
   async function pull(ids, since) {
     const c = await sb(); if (!c) return;
@@ -394,6 +416,17 @@
   door.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 20.5V9.5a5.5 5.5 0 0 1 11 0v11"/><path d="M4 20.5h16"/><circle cx="14.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/></svg>'; // icons.svg#i-door와 같음
   door.onclick = e => { e.preventDefault(); close(); flush(); location.href = "/kids-hub/"; };
   document.body.appendChild(door);
+
+  // ── 누름 세기: 아이가 무엇을 누르는지 날짜·사람·앱·화면·단추 이름별 횟수만 셈(위치·시각·입력한 글자는 안 모음). 앱은 data-tap="이름"으로 이름을 정할 수 있음
+  const tapName = el => (el.dataset.tap || el.getAttribute("aria-label") || el.title || el.innerText || el.textContent || el.id || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  document.addEventListener("click", e => {
+    const el = e.target.closest && e.target.closest('button,a,summary,label,[role="button"],[role="tab"],[role="menuitem"],[role="switch"],[data-tap]');
+    const name = el && tapName(el);
+    if (!name) return;
+    const screen = (path.split("/").filter(Boolean).slice(1).join("/") || "index.html").slice(0, 40);
+    const k = [p.id, dayKey(), APP(), screen, name].join("\t"), t = read("tt.taps", {});
+    t[k] = (t[k] || 0) + 1; write("tt.taps", t);
+  }, true);
 
   // ── 덮개 ──
   const CSS = `

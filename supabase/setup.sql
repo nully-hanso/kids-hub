@@ -75,3 +75,27 @@ returns trigger language plpgsql as $$ begin new.updated_at := now(); return new
 drop trigger if exists app_state_touch on public.app_state;
 create trigger app_state_touch before update on public.app_state
   for each row execute function public.touch_updated_at();
+
+-- 4. 누름 세기: 아이가 어떤 단추를 누르는지. 날짜·사람·기기·앱·화면·단추 이름별 횟수만(위치·시각·입력한 글자는 없음)
+--    기기마다 그날 누적 횟수를 덮어써요(같은 줄을 다시 보내도 늘지 않음)
+create table if not exists public.tap_count (
+  profile_id uuid not null references public.profiles (id) on delete cascade,
+  device text not null check (char_length(device) <= 40),
+  day date not null,
+  app text not null check (app ~ '^[a-z0-9-]{2,30}$'),
+  screen text not null default '' check (char_length(screen) <= 40),
+  label text not null check (char_length(label) between 1 and 40),
+  n int not null check (n between 0 and 100000),
+  updated_at timestamptz not null default now(),
+  primary key (profile_id, device, day, app, screen, label)
+);
+create index if not exists tap_count_day on public.tap_count (profile_id, day desc);
+alter table public.tap_count enable row level security;
+drop policy if exists "tap_count: my family" on public.tap_count;
+create policy "tap_count: my family" on public.tap_count
+  for all to authenticated using (public.is_my_profile(profile_id)) with check (public.is_my_profile(profile_id));
+revoke all on public.tap_count from anon;
+grant select, insert, update, delete on public.tap_count to authenticated;
+drop trigger if exists tap_count_touch on public.tap_count;
+create trigger tap_count_touch before update on public.tap_count
+  for each row execute function public.touch_updated_at();
