@@ -126,8 +126,10 @@
     return due;
   }
   function tapPrune(map, oldest) { const out = {}; for (const k in map) if (k.split("\t")[1] >= oldest) out[k] = map[k]; return out; }
+  // 머리줄 숨김: 맨 위 근처는 늘 보이고, 8px 넘게 내리면 숨김, 8px 넘게 올리면 보임
+  function barMove(prev, y) { if (y <= 64) return "show"; if (y - prev > 8) return "hide"; if (prev - y > 8) return "show"; return null; }
   const STATE = { OWNS, clean, claim, keep, plan, hash, grab, chessPeople, fromBackup };
-  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, tapDue, tapPrune, ...STATE }; return; }
+  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, tapDue, tapPrune, barMove, ...STATE }; return; }
 
   // ── 기기 기록 ──
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -402,22 +404,47 @@
   const BLOCKED = { rest: 1, last: 1, done: 1 };
   if (p.kind === "child" && BLOCKED[today(p).state] && toHub()) return;
 
-  // ── 틈틈의 세계로 가는 문: 왼쪽 위, 공통 아이콘(icons.svg#i-door)과 같은 선. 앱은 머리줄을 var(--tt-home-w)만큼 오른쪽으로 비킴.
-  // 앱이 문 자리를 맞추려면 :root에 --tt-home-x / --tt-home-y (안전 영역 안쪽 기준)
-  document.documentElement.style.setProperty("--tt-home-w", "76px"); // 문 64 + 틈 12. 머리줄 단추는 모두 누르는 칸 64(tt.css --tt-tap)
+  // ── 틈틈의 세계로 가는 문 + 잠깐 멈춤 ──
+  // 앱 머리줄에 data-tt-bar가 있으면 그 줄 맨 앞에 [문][멈춤]을 넣음(떠 있지 않음). 화면이 스크롤되면 내릴 때 줄을 숨기고 올릴 때 다시 보임.
+  // data-tt-bar가 없는 옛 앱은 문만 왼쪽 위에 떠 있음(앱은 머리줄을 var(--tt-home-w)만큼 비킴, 자리는 --tt-home-x / --tt-home-y)
+  const bar = document.querySelector("[data-tt-bar]");
+  document.documentElement.style.setProperty("--tt-home-w", bar ? "0px" : "76px"); // 문 64 + 틈 12
   document.head.insertAdjacentHTML("beforeend", `<style>
 .tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
  width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:${C.ink};color:${C.bg};box-shadow:0 0 0 2px ${C.bg}1f,0 4px 12px rgba(20,26,42,.22);
  -webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
 .tt-home svg{width:42px;height:42px} /* 문은 앱 밖으로 나가는 단추라 다른 아이콘(26·30)보다 크게 */
-.tt-home:active{transform:scale(.92)}
-.tt-home:focus-visible{outline:3px solid ${C.bg};outline-offset:3px}
-@media (prefers-reduced-motion:reduce){.tt-home{transition:none}}</style>`);
+.tt-home:active,.tt-stop:active{transform:scale(.92)}
+.tt-home:focus-visible,.tt-stop:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+.tt-bar-btns{display:flex;gap:12px;flex:none}
+.tt-bar-btns .tt-home{position:static;box-shadow:none;background:var(--tt-ink,${C.ink});color:var(--tt-bg,${C.bg})}
+.tt-stop{width:64px;height:64px;border-radius:50%;border:0;padding:0;display:grid;place-items:center;cursor:pointer;background:none;color:var(--tt-ink,${C.ink});
+ box-shadow:inset 0 0 0 2px var(--tt-track,${C.track});-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .18s cubic-bezier(.2,.9,.3,1)}
+.tt-stop svg{width:30px;height:30px}
+[data-tt-bar]{transition:transform .25s cubic-bezier(.2,.9,.3,1)}
+[data-tt-bar].tt-bar-off{transform:translateY(calc(-100% - var(--tt-sys,28px)))}
+@media (prefers-reduced-motion:reduce){.tt-home,.tt-stop,[data-tt-bar]{transition:none}}</style>`);
   const door = document.createElement("a");
   door.className = "tt-home"; door.href = "/kids-hub/"; door.setAttribute("aria-label", "틈틈의 세계로");
   door.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 20.5V9.5a5.5 5.5 0 0 1 11 0v11"/><path d="M4 20.5h16"/><circle cx="14.6" cy="14.2" r="1.1" fill="currentColor" stroke="none"/></svg>'; // icons.svg#i-door와 같음
   door.onclick = e => { e.preventDefault(); close(); flush(); location.href = "/kids-hub/"; };
-  document.body.appendChild(door);
+  if (bar) {
+    const box = document.createElement("div"); box.className = "tt-bar-btns";
+    const stop = document.createElement("button");
+    stop.type = "button"; stop.className = "tt-stop"; stop.setAttribute("aria-label", "잠깐 멈춤");
+    stop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5.5v13M15 5.5v13"/></svg>'; // icons.svg#i-pause
+    stop.onclick = () => pause();
+    box.append(door, stop); bar.prepend(box);
+    // 스크롤하는 화면이면(어느 상자든) 내릴 때 숨기고 올릴 때 보임. 앱은 스크롤되는 화면의 머리줄을 position:sticky/fixed로 둠
+    const lastY = new WeakMap();
+    document.addEventListener("scroll", e => {
+      const t = e.target === document ? document.scrollingElement : e.target;
+      if (!t || bar.contains(t)) return;
+      const y = t.scrollTop, m = barMove(lastY.get(t) ?? y, y);
+      lastY.set(t, y);
+      if (m) bar.classList.toggle("tt-bar-off", m === "hide");
+    }, true);
+  } else document.body.appendChild(door);
 
   // ── 누름 세기: 아이가 무엇을 누르는지 날짜·사람·앱·화면·단추 이름별 횟수만 셈(위치·시각·입력한 글자는 안 모음). 앱은 data-tap="이름"으로 이름을 정할 수 있음
   const tapName = el => (el.dataset.tap || el.getAttribute("aria-label") || el.title || el.innerText || el.textContent || el.id || "").replace(/\s+/g, " ").trim().slice(0, 40);
@@ -441,12 +468,13 @@
 .tt-sheet svg{width:120px;height:120px}
 .tt-sheet .tt-rest{width:160px;height:160px;color:${C.ink}}
 .tt-sheet h2{font-weight:400;font-size:44px;line-height:1.25;color:${C.ink}}
-.tt-sheet p{font-size:22px;line-height:1.5;color:${C.dim}}
+.tt-sheet p{font-family:"Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo",sans-serif;font-size:22px;line-height:1.5;color:${C.dim}}
 .tt-btns{display:flex;gap:18px;margin-top:10px;flex-wrap:wrap;justify-content:center}
-.tt-btns button{font:inherit;font-size:26px;height:68px;padding:0 36px 2px;border-radius:999px;border:0;cursor:pointer;color:${C.ink};background:none;box-shadow:inset 0 0 0 2px ${C.track};transition:transform .18s cubic-bezier(.2,.9,.3,1)}
+.tt-btns button{font:inherit;font-size:26px;height:68px;padding:.11em 36px 0;border-radius:999px;border:0;cursor:pointer;color:${C.ink};background:none;box-shadow:inset 0 0 0 2px ${C.track};transition:transform .18s cubic-bezier(.2,.9,.3,1)}
 .tt-btns .tt-go{background:${C.ink};color:${C.bg};box-shadow:none}
 .tt-btns button:active{transform:scale(.96)}
 .tt-btns button:focus-visible{outline:3px solid ${C.ink};outline-offset:4px}
+.tt-veil.tt-paused{background:${C.bg}99;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 @keyframes tt-in{from{opacity:0}}
 @media (max-width:700px){.tt-sheet h2{font-size:32px}.tt-sheet p{font-size:19px}.tt-btns{flex-direction:column}}
 @media (prefers-reduced-motion:reduce){.tt-veil{animation:none}.tt-btns button{transition:none}}`;
@@ -457,6 +485,7 @@
     if (shown === key) return;
     if (!veil) {
       if (!document.querySelector('link[href*="family=Jua"]')) document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
+      if (!document.querySelector('link[href*="pretendard"]')) document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">');
       document.head.insertAdjacentHTML("beforeend", `<style>${CSS}</style>`);
       veil = document.createElement("div"); veil.className = "tt-veil";
       veil.setAttribute("role", "dialog"); veil.setAttribute("aria-modal", "true");
@@ -471,7 +500,18 @@
     document.body.appendChild(veil);
     veil.querySelector("button").focus({ preventScroll: true });
   }
-  const uncover = () => { if (veil) veil.remove(); shown = ""; };
+  const uncover = () => { if (veil) { veil.remove(); veil.classList.remove("tt-paused"); } shown = ""; };
+  // 잠깐 멈춤: 앱 화면은 흐리게 멈추고, 누를 수 있는 건 '돌아왔어' 하나. 멈춘 동안 시간은 세지 않고 쉬는 시간 덮개도 돌아온 뒤에 뜸
+  let paused = false;
+  function pause() {
+    if (shown) return;
+    paused = true;
+    cover("pause", `<svg class="tt-rest" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M9 5.5v13M15 5.5v13"/></svg><h2>잠깐 멈췄어요</h2><p>돌아오면 이어서 놀아요</p>`, [["돌아왔어", unpause]]);
+    veil.classList.add("tt-paused"); close();
+  }
+  // 멈춘 동안 앱의 키보드 조작(미로 화살표 등)도 막음. 덮개 안 '돌아왔어'만 받음
+  document.addEventListener("keydown", e => { if (paused && !(veil && veil.contains(e.target))) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+  function unpause() { paused = false; uncover(); dispatchEvent(new Event("tt:resume")); check(); }
   // 셈: 보이고, 덮개가 없고, 앱이 쉬는 화면(data-tt-idle, 예: TV 끝·멈춤 화면)이 아닐 때만 놀이 줄을 열어 둠
   const idle = () => document.documentElement.hasAttribute("data-tt-idle");
   const count = () => { if (!document.hidden && !shown && !idle()) { if (!cur) open(p, APP()); } else close(); };
@@ -479,7 +519,7 @@
   const hub = () => { close(); flush(); sent = false; try { sessionStorage.removeItem("tt.bounce"); } catch {} location.replace("/kids-hub/"); };
   const resumeLine = t => RESUMES[APP()] ? t : "";
 
-  function check() { if (!document.hidden) { judge(); count(); } }
+  function check() { if (!document.hidden && !paused) { judge(); count(); } }
   function judge() {
     if (p.kind !== "child") {
       const n = nag({ rows: rowsFor(p.id, dayStart(1)), now: Date.now(), ack: read("tt.nag", null) });
@@ -505,7 +545,7 @@
   }
 
   check();
-  setInterval(() => { if (!document.hidden) { if (!idle()) tickRow(APP()); check(); } }, 10000);
+  setInterval(() => { if (!document.hidden && !paused) { if (!idle()) tickRow(APP()); check(); } }, 10000);
   setInterval(flush, 60000);
   refresh(p).then(check);
   new MutationObserver(check).observe(document.documentElement, { attributes: true, attributeFilter: ["data-tt-idle"] });

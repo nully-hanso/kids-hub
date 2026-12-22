@@ -30,12 +30,14 @@
 * { box-sizing: border-box; margin: 0; }
 html, body { height: 100%; }
 body {
-  background: var(--bg); color: var(--ink); font-family: var(--ko);
+  background: var(--bg); color: var(--ink); font-family: var(--tt-body);
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   font-variant-numeric: tabular-nums;
 }
 ::selection { background: var(--ink); color: var(--bg); }
-button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+button { font: inherit; font-family: var(--ko); color: inherit; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; }
+/* 본문은 Pretendard(body), Jua는 버튼·제목·짧은 이름표만 */
+h1, h2, h3, .time, .why, .sname, .seg span, .ava, .pname b, .plog b, .plain { font-family: var(--ko); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 12px; }
 
 .app {
@@ -51,7 +53,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .time { margin-left: auto; display: flex; align-items: center; gap: 12px; font-size: 24px; }
 .time b { font-weight: 400; font-size: 30px; }
 .dial { width: 48px; height: 48px; flex: none; }
-.parent { font-size: 18px; color: var(--dim); padding: 12px 4px 12px 22px; }
+.parent { font-size: 18px; color: var(--dim); padding: calc(12px + var(--tt-lift)) 4px 12px 22px; }
 
 /* 추천 세 개: 왼쪽 큰 포스터, 오른쪽 가로 포스터 둘. 이름은 포스터 안 손글씨, 안내는 글꼴 */
 .picks { display: grid; grid-template-columns: 7fr 5fr; grid-template-rows: 1fr 1fr; gap: 22px 32px; min-height: 0; }
@@ -71,7 +73,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .go {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   background: var(--ink); color: var(--bg); border-radius: 999px;
-  font-size: 22px; height: 58px; padding: 0 28px 2px; margin-top: 12px; align-self: flex-start;
+  font-size: 22px; height: 58px; padding: var(--tt-lift) 28px 0; margin-top: 12px; align-self: flex-start;
   transition: transform .18s cubic-bezier(.2,.9,.3,1);
 }
 .go svg { width: 18px; height: 18px; }
@@ -93,14 +95,15 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sheet { display: flex; flex-direction: column; align-items: center; gap: 18px; max-width: 640px; }
 .sheet h2 { font-weight: 400; font-size: 44px; line-height: 1.25; }
 .sheet p { font-size: 22px; color: var(--dim); line-height: 1.5; }
+.sheet p b { font-weight: 600; }
 .sheet .big { width: 200px; height: 200px; }
 .sheet .mid { width: 120px; height: 120px; }
 .sheet .away { font-size: 54px; }
 .sheet .clock { font-size: 28px; }
 .sheet .clock b { font-weight: 400; font-size: 56px; }
 .btns { display: flex; gap: 18px; margin-top: 10px; }
-.btns .go { margin: 0; height: 68px; font-size: 26px; padding: 0 36px 2px; }
-.btns .plain { height: 68px; font-size: 24px; padding: 0 30px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); }
+.btns .go { margin: 0; height: 68px; font-size: 26px; padding: var(--tt-lift) 36px 0; }
+.btns .plain { height: 68px; font-size: 24px; padding: var(--tt-lift) 30px 0; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); }
 .story { display: flex; align-items: center; gap: 22px; text-align: left; }
 .story .poster { width: 240px; height: 135px; flex: none; }
 .sname { font-size: 30px; }
@@ -113,7 +116,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sysbar .bat i { display: block; height: 100%; width: 70%; background: #fff; border-radius: 1px; }
 .no-sys .sysbar { display: none; }
 .dev { position: fixed; right: 10px; bottom: 10px; z-index: 40; display: flex; gap: 3px; padding: 4px; border-radius: 10px; background: rgba(60,70,100,.9); font-family: system-ui, sans-serif; }
-.dev button { color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 7px; }
+.dev button { font-family: inherit; color: #fff; font-size: 12px; padding: 6px 8px; border-radius: 7px; }
 .dev[hidden], .time[hidden] { display: none; }
 .dev button[aria-pressed="true"] { background: #fff; color: #141A2A; }
 
@@ -129,11 +132,11 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .gbody { flex: 1; display: grid; place-items: center; text-align: center; }
 .sub { font-size: 22px; color: var(--dim); min-height: 1.5em; }
 .err { font-size: 20px; min-height: 1.4em; }
-.plain { display: inline-flex; align-items: center; justify-content: center; height: 58px; font-size: 22px; padding: 0 26px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); }
+.plain { display: inline-flex; align-items: center; justify-content: center; height: 58px; font-size: 22px; padding: var(--tt-lift) 26px 0; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); }
 .go:disabled, .plain:disabled { opacity: .45; }
 
 /* 동물 그림: 그림이 없으면 바탕 위에 이름 */
-.ava { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 28%; background: var(--well); color: var(--dim); font-size: 18px; }
+.ava { position: relative; display: grid; place-items: center; aspect-ratio: 1; overflow: hidden; border-radius: 28%; background: var(--well); color: var(--dim); font-size: 18px; padding-top: var(--tt-lift); }
 .ava img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .me { width: 64px; height: 64px; padding: 4px; border-radius: 50%; flex: none; }
 .me .ava { width: 56px; border-radius: 50%; font-size: 13px; }
@@ -153,7 +156,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dots i { width: 22px; height: 22px; border-radius: 50%; box-shadow: inset 0 0 0 2px var(--dim); }
 .dots i.on { background: var(--ink); box-shadow: none; }
 .keys { display: grid; grid-template-columns: repeat(3, 84px); gap: 14px 30px; margin-top: 6px; }
-.keys button { height: 84px; border-radius: 50%; background: var(--well); font-size: 36px; text-align: center; }
+.keys button { height: 84px; border-radius: 50%; background: var(--well); font-size: 36px; text-align: center; padding-top: var(--tt-lift); }
 .keys button:active { background: var(--track); }
 .keys .word { background: none; font-size: 20px; color: var(--dim); }
 .keys button:disabled { opacity: .3; }
@@ -171,7 +174,7 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 .seg { display: flex; flex-wrap: wrap; gap: 12px; }
 .seg label, .pic { position: relative; cursor: pointer; }
 .seg input, .pic input { position: absolute; inset: 0; opacity: 0; margin: 0; }
-.seg span { display: inline-flex; align-items: center; height: 60px; padding: 0 26px; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); font-size: 22px; }
+.seg span { display: inline-flex; align-items: center; height: 60px; padding: var(--tt-lift) 26px 0; border-radius: 999px; box-shadow: inset 0 0 0 2px var(--track); font-size: 22px; }
 .seg input:checked + span { background: var(--ink); color: var(--bg); box-shadow: none; }
 .pics { display: grid; grid-template-columns: repeat(8, 1fr); gap: 14px; }
 .pic .ava { width: 100%; border: 3px solid transparent; }
@@ -210,7 +213,7 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 .plog > li > span, .plog .dim { font-size: 18px; color: var(--dim); }
 .plog fieldset { border: 0; padding: 0; margin: 6px 0 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .plog legend { float: left; width: 100%; font-size: 18px; color: var(--dim); }
-.plog .seg span { height: 52px; padding: 0 16px; font-size: 20px; }
+.plog .seg span { height: 52px; padding: var(--tt-lift) 16px 0; font-size: 20px; }
 .plog ul { list-style: none; padding: 0; display: grid; gap: 2px; }
 .plog ul li { display: flex; justify-content: space-between; gap: 12px; font-size: 19px; padding: 6px 0; box-shadow: inset 0 -1px 0 var(--track); }
 
@@ -229,7 +232,7 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
   .top h1 svg { height: 30px; }
   .time { font-size: 16px; gap: 6px; } .time b { font-size: 20px; }
   .dial { width: 32px; height: 32px; }
-  .parent { padding: 10px 0 10px 4px; font-size: 14px; }
+  .parent { padding: calc(10px + var(--tt-lift)) 0 10px 4px; font-size: 14px; }
   .picks { grid-template-columns: 1fr; grid-template-rows: none; gap: 20px; }
   .pick.lead { grid-row: auto; }
   .poster { height: auto; aspect-ratio: 16 / 9; }
@@ -245,10 +248,10 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
   .cols { grid-template-columns: 1fr; gap: 36px; }
   .pics { grid-template-columns: repeat(4, 1fr); }
   .edit .btns { flex-direction: row; flex-wrap: wrap; }
-  .seg span { padding: 0 16px; }
+  .seg span { padding: var(--tt-lift) 16px 0; }
   .plist li { gap: 8px; } .plist .ava { width: 48px; }
   .pname b { font-size: 22px; } .pname span { font-size: 15px; }
-  .icon { width: 44px; height: 44px; } .plist .plain { height: 48px; padding: 0 14px; font-size: 18px; }
+  .icon { width: 44px; height: 44px; } .plist .plain { height: 48px; padding: var(--tt-lift) 14px 0; font-size: 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .go, .poster, .tile .ava { transition: none; } }
 </style>

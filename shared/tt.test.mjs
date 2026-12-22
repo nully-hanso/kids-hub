@@ -93,3 +93,11 @@ console.log("tt rules ok");
   assert.equal(Object.keys(tapPrune(taps, "2026-11-16")).length, 2);
 }
 console.log("tap rules ok");
+{
+  const { barMove } = ctx.TT_RULES;
+  assert.equal(barMove(0, 40), "show");      // 맨 위 근처는 늘 보임
+  assert.equal(barMove(200, 220), "hide");   // 내리면 숨김
+  assert.equal(barMove(220, 200), "show");   // 올리면 보임
+  assert.equal(barMove(200, 205), null);     // 조금 흔들린 건 무시
+}
+console.log("bar rules ok");
