@@ -416,8 +416,12 @@
   // ── 틈틈의 세계로 가는 문 + 잠깐 멈춤 ──
   // 앱 머리줄에 data-tt-bar가 있으면 그 줄 맨 앞에 [문][멈춤]을 넣음(떠 있지 않음). 화면이 스크롤되면 내릴 때 줄을 숨기고 올릴 때 다시 보임.
   // 스크롤이 없는 놀이 화면은 앱이 놀이를 시작할 때 TT.bar(false), 끝나거나 고르는 화면에서 TT.bar(true). 숨은 동안엔 왼쪽 위 손잡이를 누르면 돌아옴
+  // 화면마다 줄이 따로면 줄마다 data-tt-bar. 보이는 줄 중 문서에서 가장 뒤의 것(위에 덮인 화면)에 단추가 옮겨 가고, 새 줄은 늘 보이는 채로 시작
+  // TT.bar(false, true) = 손잡이도 안 보이게(영상 재생). 대신 화면 맨 위 띠 아무 데나 누르면 돌아옴. data-tt-bar="stay" = 스크롤로는 숨기지 않음
   // data-tt-bar가 없는 옛 앱은 문만 왼쪽 위에 떠 있음(앱은 머리줄을 var(--tt-home-w)만큼 비킴, 자리는 --tt-home-x / --tt-home-y)
-  const bar = document.querySelector("[data-tt-bar]");
+  const bars = [...document.querySelectorAll("[data-tt-bar]")];
+  const front = () => bars.filter(b => b.getClientRects().length).pop();
+  let bar = front() || bars[0];
   document.documentElement.style.setProperty("--tt-home-w", bar ? "0px" : "76px"); // 문 64 + 틈 12
   document.head.insertAdjacentHTML("beforeend", `<style>
 .tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
@@ -437,6 +441,7 @@
  display:flex;align-items:center;justify-content:center;gap:2px;cursor:pointer;background:var(--tt-ink,${C.ink});color:var(--tt-bg,${C.bg});-webkit-tap-highlight-color:transparent;touch-action:manipulation;
  transition:transform .25s cubic-bezier(.2,.9,.3,1)}
 .tt-pull:not(.on){transform:translateY(-100%);visibility:hidden}
+.tt-pull.ghost{left:0;width:100%;opacity:0}.tt-pull.ghost:focus-visible{opacity:1}
 .tt-pull svg{width:30px;height:30px}.tt-pull svg+svg{width:20px;height:20px}
 .tt-pull:focus-visible{outline:3px solid currentColor;outline-offset:-6px}
 .tt-tour{position:fixed;inset:0;z-index:2147483600;touch-action:none}
@@ -464,19 +469,27 @@
     pull.type = "button"; pull.className = "tt-pull"; pull.setAttribute("aria-label", "메뉴 다시 보기");
     pull.innerHTML = door.innerHTML + '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l7 7 7-7"/></svg>';
     let held = false; // 앱이 놀이 중이라 숨긴 동안엔 스크롤로 되살리지 않음
-    const setBar = on => {
+    const setBar = (on, quiet) => {
+      if (!on) pull.classList.toggle("ghost", !!quiet);
       if (on !== bar.classList.contains("tt-bar-off")) return;
       const had = bar.contains(document.activeElement);
       bar.classList.toggle("tt-bar-off", !on); pull.classList.toggle("on", !on);
       if (had) pull.focus({ preventScroll: true });
     };
     pull.onclick = () => { window.TT.bar(true); door.focus({ preventScroll: true }); };
-    document.body.append(pull); window.TT.bar = on => { held = !on; setBar(on); };
+    const follow = () => { // 화면이 바뀌어 보이는 줄이 달라졌으면 단추를 그 줄로
+      const b = front();
+      if (!b || b === bar) return;
+      held = false; setBar(true); bar = b; bar.prepend(box);
+    };
+    const sizes = new ResizeObserver(follow); // display가 켜지고 꺼질 때도 불림
+    bars.forEach(b => sizes.observe(b));
+    document.body.append(pull); window.TT.bar = (on, quiet) => { follow(); held = !on; setBar(on, quiet); };
     // 스크롤하는 화면이면(어느 상자든) 내릴 때 숨기고 올릴 때 보임. 앱은 스크롤되는 화면의 머리줄을 position:sticky/fixed로 둠
     const lastY = new WeakMap();
     document.addEventListener("scroll", e => {
       const t = e.target === document ? document.scrollingElement : e.target;
-      if (!t || bar.contains(t)) return;
+      if (!t || bar.dataset.ttBar === "stay" || bar.contains(t)) return;
       const y = t.scrollTop, m = barMove(lastY.get(t) ?? y, y);
       lastY.set(t, y);
       if (m && !held) setBar(m === "show");
