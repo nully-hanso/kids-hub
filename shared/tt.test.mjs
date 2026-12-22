@@ -101,3 +101,13 @@ console.log("tap rules ok");
   assert.equal(barMove(200, 205), null);     // 조금 흔들린 건 무시
 }
 console.log("bar rules ok");
+{
+  const { tourSpot } = ctx.TT_RULES, v = { w: 1180, h: 820 }, b = { w: 400, h: 200 };
+  const inside = s => s.x >= 0 && s.y >= 0 && s.x + b.w <= v.w && s.y + b.h <= v.h;
+  assert.equal(tourSpot({ x: 700, y: 100, w: 100, h: 64 }, b, v).y, 182);        // 아래에 자리가 있으면 아래
+  assert.equal(tourSpot({ x: 700, y: 700, w: 100, h: 64 }, b, v).y, 482);        // 없으면 위
+  assert.equal(tourSpot({ x: 18, y: 114, w: 694, h: 694 }, b, v).x, 730);        // 큰 체스판이면 오른쪽
+  assert.ok(inside(tourSpot({ x: 0, y: 0, w: 1180, h: 820 }, b, v)));            // 화면을 다 덮어도 화면 안
+  assert.ok(inside(tourSpot({ x: 1150, y: 0, w: 30, h: 30 }, b, v)));            // 구석이어도 화면 안
+}
+console.log("tour rules ok");
