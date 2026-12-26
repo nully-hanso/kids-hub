@@ -45,6 +45,13 @@ eq(grab(s, "chess"), { "chess.u.p1.path": "[A]" });
 s.removeItem("tt.owner.chess"); claim(s, "chess", "A", 9);
 assert.ok(s.getItem("tt.orphan.chess.9")); assert.ok(s.getItem("tt.orphan.chess"));
 
+// 틈탁틈탁: teumtak- 칸만 사람마다 바꿔 끼움(다른 앱 칸은 그대로)
+s = new Fake({ "tt.owner.rhythm": "A", "teumtak-5": "A's", "maze-people": "m" });
+claim(s, "rhythm", "B", 1);
+assert.equal(s.getItem("teumtak-5"), null); assert.equal(s.getItem("maze-people"), "m");
+claim(s, "rhythm", "A", 2);
+assert.equal(s.getItem("teumtak-5"), "A's");
+
 // 3. 서버에서 받아 둔 자료(tt.pending): 같은 사람일 때만 넣고, 늘 지움
 s = new Fake({ "tt.owner.maze": "A", "maze-people": "old", "tt.pending.maze": J({ pid: "A", data: { "maze-people": "new" }, at: 70 }) });
 claim(s, "maze", "A", 1);

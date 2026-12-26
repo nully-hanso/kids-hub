@@ -54,7 +54,7 @@
   // 같은 주소(nully-hanso.github.io)라 모든 앱이 localStorage 하나를 같이 씀. 앱마다 자기 칸만 옮김.
   // 칸 목록: 각 앱 코드가 쓰는 이름 (backup.js는 전부를 저장해서 목록이 없음)
   const TV = ["basket", "prog", "history", "sprog", "ptab", "quits", "timerEnd", "timeUp", "timerMin", "mode", "timerStart", "pausedLeft", "used"];
-  const OWNS = { chess: k => k.startsWith("chess."), globe: k => k.startsWith("hg"), maze: k => k.startsWith("maze-"), "english-tv": k => TV.includes(k) };
+  const OWNS = { chess: k => k.startsWith("chess."), globe: k => k.startsWith("hg"), maze: k => k.startsWith("maze-"), rhythm: k => k.startsWith("teumtak-"), "english-tv": k => TV.includes(k) };
   const jget = (s, k) => { try { return JSON.parse(S(s, "getItem", k)); } catch { return null; } };
   const keysOf = (s, app, has = OWNS[app]) => { const o = []; for (let i = 0; i < s.length; i++) { const k = S(s, "key", i); if (has(k)) o.push(k); } return o; };
   const grab = (s, app) => Object.fromEntries(keysOf(s, app).map(k => [k, S(s, "getItem", k)]));
@@ -370,7 +370,7 @@
   // 영어 TV는 입구 주소(?m=morning|theater)로 앱 이름을 정함. 옛 주소면 저장된 mode
   const tvMode = () => { const m = new URLSearchParams(location.search).get("m") || read("mode", null); return m === "morning" || m === "theater" ? m : "tv"; };
   const APP = /\/chess-trainer\//.test(path) ? () => "chess" : /\/history-globe\//.test(path) ? () => "globe"
-    : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-english-tv\//.test(path) ? tvMode : null;
+    : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-rhythm\//.test(path) ? () => "rhythm" : /\/kids-english-tv\//.test(path) ? tvMode : null;
   if (!APP || /\/kids-hub\//.test(path)) return;
 
   if (MOCK && !profile()) {
@@ -380,7 +380,7 @@
   }
 
   // 진도 바꿔 끼우기는 앱보다 먼저여야 해서, <head>에서 defer 없이 읽었을 때만 함(예전 html이 defer로 읽으면 하지 않음)
-  const SAPP = { chess: "chess", globe: "globe", maze: "maze" }[APP()] || "english-tv";
+  const SAPP = { chess: "chess", globe: "globe", maze: "maze", rhythm: "rhythm" }[APP()] || "english-tv";
   const early = document.readyState === "loading" && !document.currentScript?.defer;
   if (early && profile()) {
     let ss = null; try { ss = sessionStorage; } catch {}
@@ -418,11 +418,11 @@
   // 스크롤이 없는 놀이 화면은 앱이 놀이를 시작할 때 TT.bar(false), 끝나거나 고르는 화면에서 TT.bar(true). 숨은 동안엔 왼쪽 위 손잡이를 누르면 돌아옴
   // 화면마다 줄이 따로면 줄마다 data-tt-bar. 보이는 줄 중 문서에서 가장 뒤의 것(위에 덮인 화면)에 단추가 옮겨 가고, 새 줄은 늘 보이는 채로 시작
   // TT.bar(false, true) = 손잡이도 안 보이게(영상 재생). 대신 화면 맨 위 띠 아무 데나 누르면 돌아옴. data-tt-bar="stay" = 스크롤로는 숨기지 않음
-  // data-tt-bar가 없는 옛 앱은 문만 왼쪽 위에 떠 있음(앱은 머리줄을 var(--tt-home-w)만큼 비킴, 자리는 --tt-home-x / --tt-home-y)
+  // data-tt-bar도 data-tt-door도 없는 옛 앱은 문만 왼쪽 위에 떠 있음(앱은 머리줄을 var(--tt-home-w)만큼 비킴, 자리는 --tt-home-x / --tt-home-y)
   const bars = [...document.querySelectorAll("[data-tt-bar]")];
   const front = () => bars.filter(b => b.getClientRects().length).pop();
   let bar = front() || bars[0];
-  document.documentElement.style.setProperty("--tt-home-w", bar ? "0px" : "76px"); // 문 64 + 틈 12
+  document.documentElement.style.setProperty("--tt-home-w", bar || document.querySelector("[data-tt-door]") ? "0px" : "76px"); // 문 64 + 틈 12
   document.head.insertAdjacentHTML("beforeend", `<style>
 .tt-home{position:fixed;z-index:2147483000;top:calc(env(safe-area-inset-top,0px) + var(--tt-home-y,14px));left:calc(env(safe-area-inset-left,0px) + var(--tt-home-x,14px));
  width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:${C.ink};color:${C.bg};box-shadow:0 0 0 2px ${C.bg}1f,0 4px 12px rgba(20,26,42,.22);
@@ -494,7 +494,7 @@
       lastY.set(t, y);
       if (m && !held) setBar(m === "show");
     }, true);
-  } else document.body.appendChild(door);
+  } else if (!document.querySelector("[data-tt-door]")) document.body.appendChild(door); // data-tt-door: 앱이 제 문을 둠(틈탁틈탁). 떠 있는 문은 안 넣음
 
   // ── 튜토리얼: 화면의 실제 자리를 하나씩 비추며 사용법을 알려 주고 사라짐. 사람마다 처음 한 번, again=true면 언제든 다시
   // steps = [{ el: "#고를 것", say: "할 말" }]. 화면에 없는 것은 건너뜀. 본 기록은 이 기기에만(tt.seen)
