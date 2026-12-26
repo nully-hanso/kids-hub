@@ -494,7 +494,7 @@
       lastY.set(t, y);
       if (m && !held) setBar(m === "show");
     }, true);
-  } else if (!document.querySelector("[data-tt-door]")) document.body.appendChild(door); // data-tt-door: 앱이 제 문을 둠(틈탁틈탁). 떠 있는 문은 안 넣음
+  } else if (!document.querySelector("[data-tt-door]")) document.body.appendChild(door); // data-tt-door: 앱이 제 문을 둠(기덕쿵(rhythm)). 떠 있는 문은 안 넣음
 
   // ── 튜토리얼: 화면의 실제 자리를 하나씩 비추며 사용법을 알려 주고 사라짐. 사람마다 처음 한 번, again=true면 언제든 다시
   // steps = [{ el: "#고를 것", say: "할 말" }]. 화면에 없는 것은 건너뜀. 본 기록은 이 기기에만(tt.seen)
