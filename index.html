@@ -61,12 +61,10 @@ h1, h2, h3, .time, .why, .sname, .seg span, .ava, .pname b, .plog b, .plain { fo
 .pick.lead { grid-row: 1 / 3; gap: 14px; }
 .poster { position: relative; overflow: hidden; border-radius: var(--r); background: var(--well); min-height: 0; height: 100%; }
 .poster > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.poster > img[src$="/rhythm.webp"] { object-position: 100% 50%; } /* 틈탁틈탁: 호랑이가 오른쪽이라 큰 자리(거의 정사각형)에서 오른쪽을 맞춤 */
 /* 손글씨 제목: 포스터 왼쪽 아래 빈자리에 */
 .poster .name { position: absolute; left: 5%; bottom: 7%; height: calc(15% * var(--k)); width: auto; max-width: 80%; color: var(--title, var(--ink)); filter: drop-shadow(0 2px 6px rgba(10, 14, 28, .55)); }
 .poster.light .name { --title: #1F2430; filter: drop-shadow(0 1px 8px rgba(255, 248, 235, .8)); }
 .lead .poster .name { height: calc(13% * var(--k)); }
-.lead .poster img[src$="/rhythm.webp"] ~ .name { max-width: 32%; } /* 오른쪽 맞춤이라 정사각에 가까운 큰 자리에서 이름이 북에 닿지 않게 */
 .why { font-size: 20px; color: var(--dim); padding-left: 4px; }
 .lead .why { font-size: 22px; }
 /* 누르면 포스터가 살짝 눌림 */
@@ -238,7 +236,6 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
   .picks { grid-template-columns: 1fr; grid-template-rows: none; gap: 20px; }
   .pick.lead { grid-row: auto; }
   .poster { height: auto; aspect-ratio: 16 / 9; }
-  .lead .poster img[src$="/rhythm.webp"] ~ .name { max-width: 80%; } /* 16:9라 잘리지 않으니 이름 크기도 다른 카드와 같게 */
   .why { font-size: 17px; } .lead .why { font-size: 18px; }
   .more { flex-wrap: wrap; gap: 12px; } .mini { flex: 1 1 40%; } .mini .poster { width: 100%; height: auto; }
   .cover { min-height: 60svh; }
@@ -296,8 +293,8 @@ const $ = s => document.querySelector(s);
 const PLAY = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3.2v11.6c0 .7.8 1.1 1.4.7l8.6-5.8a.85.85 0 0 0 0-1.4L6.4 2.5C5.8 2.1 5 2.5 5 3.2z" fill="currentColor"/></svg>`;
 // 손글씨 이름(titles.js)을 그대로 그린 SVG. --k: 틀 높이가 제각각이라(곧곳의 역사는 지구본 때문에 높음) 글자 크기가 같아지게 높이를 맞춤
 const title = id => { const t = TITLES[id]; if (!t) return ""; /* 손글씨가 아직 없으면 그림만(이름은 aria-label) */ return `<svg class="name" style="--k:${t.h / 200}" viewBox="0 0 ${t.w} ${t.h}" aria-hidden="true">${t.strokes.map(k => `<path d="${k.d}" fill="currentColor"/>`).join("")}</svg>`; };
-// 포스터 = Flow 그림 + 왼쪽 아래 손글씨 제목. light: 밝은 그림이라 제목을 남색으로
-const poster = (id, light) => `<div class="poster${light ? " light" : ""}"><img src="img/posters/${id}.webp" alt="">${title(APPS[id].title)}</div>`;
+// 포스터 = Flow 그림 + 왼쪽 아래 손글씨 제목. light: 밝은 그림이라 제목을 남색으로. file: 그림을 바꿀 때 새 이름(같은 이름을 덮으면 옛 그림이 캐시에 남음)
+const poster = (id, light, file = id) => `<div class="poster${light ? " light" : ""}"><img src="img/posters/${file}.webp" alt="">${title(APPS[id].title)}</div>`;
 
 const APPS = {
   chess:   { name: "신중한 체스", title: "chess",    art: () => poster("chess", true) },
@@ -305,7 +302,7 @@ const APPS = {
   theater: { name: "영+튜브",    title: "youtube", art: () => poster("theater") },
   morning: { name: "아침 극장",   title: "morning", art: () => poster("morning", true) },
   maze:    { name: "선택해 미로", title: "maze",    art: () => poster("maze") },
-  rhythm:  { name: "틈탁틈탁",   title: "rhythm",  art: () => poster("rhythm") },
+  rhythm:  { name: "기덕쿵",    title: "rhythm",  art: () => poster("rhythm", false, "gideokkung") },
 };
 for (const id in APPS) APPS[id].resumes = !!TT.RESUMES[id]; // 정말 이어지는 앱(shared/tt.js에 한 곳)
 
@@ -659,7 +656,7 @@ async function parentArea(msg = "", focus = "") {
   // 특별한 날 어른이 미리 주는 시간. 이 기기에만, 그날만(다음 날 저절로 사라짐)
   $("#plog").onchange = e => { const i = e.target; if (i.dataset.id) { TT.setBonus(i.dataset.id, +i.value); parentArea(+i.value ? `오늘만 ${i.value}분 더 줬어요` : "오늘 더 준 시간을 뺐어요"); } };
 }
-const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "틈탁틈탁", tv: "영어 TV", story: "마지막 이야기" };
+const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "기덕쿵", tv: "영어 TV", story: "마지막 이야기" };
 
 function editForm(p) {
   const used = fam.map(x => x.picture);
@@ -701,7 +698,7 @@ function editForm(p) {
 }
 
 // 진도 백업 파일(각 앱의 backup.js가 만든 진도백업-*.json)을 한 사람의 서버 진도로. 엄마 아빠 화면 안에서만
-const STATE_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", "english-tv": "영어 TV", maze: "선택해 미로", rhythm: "틈탁틈탁" };
+const STATE_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", "english-tv": "영어 TV", maze: "선택해 미로", rhythm: "기덕쿵" };
 function importForm() {
   let file = null;
   gate(`<form class="panel edit" id="imp" novalidate>

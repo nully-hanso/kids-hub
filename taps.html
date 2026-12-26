@@ -38,7 +38,7 @@ li em{font-style:normal;color:var(--tt-dim)}
 <script>
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
-const NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", tv: "영어 TV", maze: "선택해 미로", rhythm: "틈탁틈탁" };
+const NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", tv: "영어 TV", maze: "선택해 미로", rhythm: "기덕쿵" };
 const SPANS = [["오늘", 0], ["7일", 6], ["30일", 29]];
 const day = back => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 let rows = [], people = [], who = "all", span = 6;
