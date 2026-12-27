@@ -729,6 +729,7 @@ function saveForm() {
     go.disabled = true; err.textContent = ""; $("#what").textContent = "진도를 모으는 중";
     const r = await TT.backupAll(p.id, p.name);
     go.disabled = false; $("#what").textContent = "";
+    if (r.big?.length) return err.textContent = `${appNames(r.big)} 진도가 너무 커서 백업 파일에 담을 수 없어요. 빠진 앱이 있는 백업은 만들지 않아요`;
     if (r.failed.length) return err.textContent = `${appNames(r.failed)} 진도를 서버와 맞추지 못했어요. 빠진 앱이 있는 백업은 만들지 않아요. 인터넷을 확인하고 다시 눌러 주세요`;
     const apps = Object.keys(r.file.apps);
     if (!apps.length) return err.textContent = `${p.name}은(는) 아직 저장할 진도가 없어요`;
@@ -775,7 +776,7 @@ function importForm() {
   f.f.onchange = async () => {
     u = null; go.disabled = true; err.textContent = ""; $("#what").textContent = ""; $("#appWho").hidden = $("#chessWho").hidden = true;
     const x = f.f.files[0]; if (!x) return;
-    if (x.size > 2e6) return err.textContent = "파일이 너무 커요 (2MB까지)";
+    if (x.size > TT.MAX_FILE) return err.textContent = "파일이 너무 커요";
     try { u = TT.unpack(JSON.parse(await x.text())); } catch { u = null; }
     if (!u) return err.textContent = "백업 파일이 아니에요";
     const at = new Date(u.savedAt), apps = Object.keys(u.apps);
@@ -791,12 +792,13 @@ function importForm() {
     for (const app of picked()) {
       const r = TT.fromBackup({ app, data: u.apps[app] }, { name: p.name, chessId: f.cid?.value });
       if (!r) return err.textContent = `${STATE_NAMES[app] || app}에서 가져올 진도가 없어요`;
-      if (JSON.stringify(r.data).length > 2e6) return err.textContent = "진도가 너무 커요 (2MB까지)";
+      if (JSON.stringify(u.apps[app]).length > TT.MAX_APP) return err.textContent = `${STATE_NAMES[app] || app} 진도가 너무 커요`;
       apps[app] = r.data;
     }
     if (!confirm(`${p.name}의 ${appNames(Object.keys(apps))} 진도를 바꿔요.\n지금 진도는 이 파일로 바뀌어요. 바꾸기 전 진도는 '가져오기 전으로 되돌리기'로 한 번 되돌릴 수 있어요.`)) return;
     go.disabled = true;
     const r = await TT.restoreApps(p.id, p.name, apps);
+    if (r.noUndo) { go.disabled = false; return err.textContent = "되돌리기 자료를 이 기기에 남기지 못해서(저장 공간이 꽉 찼을 수 있어요) 아무 진도도 바꾸지 않았어요"; }
     if (!r.ok.length) { go.disabled = false; return err.textContent = `${appNames(r.failed)} 진도를 바꾸지 못했어요. ${why({})}`; }
     parentArea(`${p.name}의 ${appNames(r.ok)} 진도를 바꿨어요. 다음에 열 때 받아요` + (r.failed.length ? `. ${appNames(r.failed)}은(는) 바꾸지 못했어요` : ""));
   };
