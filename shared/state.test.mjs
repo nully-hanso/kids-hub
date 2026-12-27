@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 
 const ctx = {};
 vm.runInNewContext(readFileSync(new URL("./tt.js", import.meta.url), "utf8"), ctx);
-const { claim, keep, plan, hash, grab, fromBackup, chessPeople, clean } = ctx.TT_RULES;
+const { claim, keep, plan, hash, grab, fromBackup, chessPeople, clean, packAll, unpack } = ctx.TT_RULES;
 
 class Fake { // localStorage 흉내
   constructor(o = {}) { this.m = new Map(Object.entries(o)); }
@@ -121,5 +121,32 @@ assert.equal(fromBackup(chess, { chessId: "zz" }), null);
 eq(fromBackup({ app: "english-tv", data: { prog: "1", "chess.mute": "1" } }).data, { prog: "1" });
 assert.equal(fromBackup({ app: "english-tv", data: { other: "1" } }), null);
 assert.equal(fromBackup({ app: "evil", data: { prog: "1" } }), null);
+
+// 7. 한 사람 모든 앱 백업: 저장 → 가져오기가 같은 진도로. 진도와 이름만
+const server = {
+  chess: { data: { "chess.profiles": J([{ id: "k9", name: "한결" }]), "chess.current": J("k9"), "chess.u.k9.path": "[9]" }, at: 1 },
+  globe: { data: { "hg-quiz": "{\"a\":1}" }, at: 2 }, maze: { data: { "maze-people": "[]" }, at: 3 },
+  rhythm: { data: { "teumtak-stars": "12" }, at: 4 }, "english-tv": { data: { prog: "5", basket: "[]" }, at: 5 } };
+const pk = await packAll("한결", async app => server[app] ?? null, Date.UTC(2026, 11, 27));
+eq(pk.failed, []);
+eq(Object.keys(pk.file).sort(), ["apps", "kind", "name", "savedAt", "v"]);
+assert.equal(pk.file.savedAt, "2026-12-27T00:00:00.000Z");
+const back = unpack(JSON.parse(J(pk.file)));
+eq(back.bad, []); assert.equal(back.name, "한결");
+for (const app in server) eq(fromBackup({ app, data: back.apps[app] }, { name: "한결", chessId: "k9" }).data, server[app].data);
+// 진도 없는 앱은 빠지고, 못 읽은 앱(undefined)·이상한 서버 줄이 하나라도 있으면 파일을 만들지 않음
+eq(Object.keys((await packAll("하늘", async app => app === "maze" ? server.maze : null, 0)).file.apps), ["maze"]);
+const half = await packAll("한결", async app => app === "globe" ? undefined : server[app], 0);
+eq(half.failed, ["globe"]); assert.equal(half.file, undefined);
+eq((await packAll("한결", async app => { if (app === "maze") throw new Error("net"); return server[app]; }, 0)).failed, ["maze"]);
+eq((await packAll("한결", async app => app === "rhythm" ? { data: { "teumtak-stars": 3 } } : server[app], 0)).failed, ["rhythm"]);
+// 예전 앱 하나짜리 진도백업-*.json도 받음
+const oldFile = unpack({ app: "maze", savedAt: "2026-12-01T00:00:00Z", data: { "maze-people": "[1]", "chess.mute": "1" } });
+eq(oldFile.apps, { maze: { "maze-people": "[1]" } }); eq(oldFile.bad, []); assert.equal(oldFile.name, "");
+// 깨진 파일: 아님(null). 일부 앱만 이상하면 그 앱만 빼고 bad로 알림
+for (const x of [null, "x", 3, [], {}, { kind: "teumteum-backup" }, { kind: "teumteum-backup", apps: [] }, { kind: "teumteum-backup", apps: { maze: { "maze-people": 1 } } }, { app: "evil", data: { prog: "1" } }, { app: "maze", data: "x" }])
+  assert.equal(unpack(x), null, J(x));
+const mixed = unpack({ kind: "teumteum-backup", apps: { maze: { "maze-people": "[]" }, globe: { "hg-quiz": 7 }, evil: { x: "1" } } });
+eq(Object.keys(mixed.apps), ["maze"]); eq(mixed.bad, ["globe", "evil"]);
 
 console.log("state ok");

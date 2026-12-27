@@ -637,6 +637,7 @@ async function parentArea(msg = "", focus = "") {
         <button class="go" type="button" data-act="edit">프로필 더하기</button></section>
       <section aria-labelledby="hLog"><h3 id="hLog">오늘 놀이 기록</h3><ul class="plog" id="plog"><li class="dim">불러오는 중</li></ul>
         <button class="plain" type="button" data-act="taps">누른 단추 보기</button>
+        <button class="plain" type="button" data-act="save">백업 저장하기</button>
         <button class="plain" type="button" data-act="import">백업 가져오기</button>
         <button class="plain" type="button" data-act="changePin">비밀번호 6자리 바꾸기</button>
         <button class="plain" type="button" data-act="logout">이 기기에서 로그아웃</button></section>
@@ -697,54 +698,107 @@ function editForm(p) {
   };
 }
 
-// 진도 백업 파일(각 앱의 backup.js가 만든 진도백업-*.json)을 한 사람의 서버 진도로. 엄마 아빠 화면 안에서만
+// 진도 백업: 한 사람의 서버 진도(app_state)를 앱 모두 파일 하나로 저장하고, 그 파일(또는 예전 앱 하나짜리 진도백업-*.json)을 되돌림. 엄마 아빠 화면 안에서만
 const STATE_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", "english-tv": "영어 TV", maze: "선택해 미로", rhythm: "기덕쿵" };
+const appNames = list => list.map(a => STATE_NAMES[a] || a).join(", ");
+const whoSeg = () => `<fieldset><legend>누구 진도</legend><div class="seg">${fam.map((p, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"}><span>${esc(p.name)}</span></label>`).join("")}</div></fieldset>`;
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function saveForm() {
+  let out = null;
+  gate(`<form class="panel edit" id="sav" novalidate>
+    <h2>백업 저장하기</h2>
+    <p class="rule">한 사람의 진도를 앱 모두 파일 하나로 저장해요. 진도와 이름만 들어가요.</p>
+    ${whoSeg()}
+    <p class="rule" id="what" role="status"></p>
+    <p class="err" role="alert"></p>
+    <div class="btns"><button class="go" type="submit">백업 만들기</button><button class="plain" type="button" id="cancel">취소</button></div>
+  </form>`);
+  const f = $("#sav"), err = f.querySelector(".err"), go = f.querySelector(".go"), who = () => fam[+f.who.value];
+  $("#cancel").onclick = () => parentArea();
+  f.onchange = () => { out = null; go.textContent = "백업 만들기"; $("#what").textContent = err.textContent = ""; };
+  // iPad·홈 화면 앱: 공유 시트(파일에 저장)가 되면 그것, 안 되면 내려받기. 공유는 누른 그 순간에만 되어서 만들기와 저장을 두 번 누름
+  const download = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(out.file); a.download = out.file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); parentArea(`${out.who}의 백업을 내려받았어요`); };
+  f.onsubmit = async e => {
+    e.preventDefault();
+    if (out) {
+      if (!navigator.canShare?.({ files: [out.file] })) return download();
+      return navigator.share({ files: [out.file] }).then(() => parentArea(`${out.who}의 백업을 저장했어요`), x => { if (x.name !== "AbortError") download(); });
+    }
+    const p = who();
+    go.disabled = true; err.textContent = ""; $("#what").textContent = "진도를 모으는 중";
+    const r = await TT.backupAll(p.id, p.name);
+    go.disabled = false; $("#what").textContent = "";
+    if (r.failed.length) return err.textContent = `${appNames(r.failed)} 진도를 서버와 맞추지 못했어요. 빠진 앱이 있는 백업은 만들지 않아요. 인터넷을 확인하고 다시 눌러 주세요`;
+    const apps = Object.keys(r.file.apps);
+    if (!apps.length) return err.textContent = `${p.name}은(는) 아직 저장할 진도가 없어요`;
+    out = { who: p.name, file: new File([JSON.stringify(r.file)], `틈틈백업-${p.name}-${ymd(new Date())}.json`, { type: "application/json" }) };
+    $("#what").textContent = `${appNames(apps)} 진도가 들어 있어요` + (r.old.length ? `. 이 기기에서 논 ${appNames(r.old)} 진도는 서버 것이 더 새로워서 빠졌어요` : "");
+    go.textContent = "파일로 저장";
+  };
+}
+
 function importForm() {
-  let file = null;
+  let u = null;
+  const undo = read(localStorage, "tt.undo");
   gate(`<form class="panel edit" id="imp" novalidate>
     <h2>백업 가져오기</h2>
-    <p class="rule">진도백업 파일의 진도를 한 사람의 진도로 바꿔요. 그 사람의 지금 진도는 이 파일로 바뀌어요.</p>
-    <fieldset><legend>누구 진도</legend><div class="seg">${fam.map((p, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"}><span>${esc(p.name)}</span></label>`).join("")}</div></fieldset>
+    <p class="rule">백업 파일의 진도를 한 사람의 진도로 바꿔요. 고른 앱의 지금 진도는 이 파일로 바뀌어요.</p>
+    ${undo ? `<p class="rule">지난번에 가져온 것: ${esc(undo.name)}의 ${esc(appNames(Object.keys(undo.apps)))}</p><button class="plain" type="button" id="undo">가져오기 전으로 되돌리기</button>` : ""}
+    ${whoSeg()}
     <label class="plain pickfile">파일 고르기<input type="file" name="f" accept="application/json,.json"></label>
     <p class="rule" id="what" role="status"></p>
+    <fieldset id="appWho" hidden><legend>가져올 앱</legend><div class="seg" id="appList"></div></fieldset>
     <fieldset id="chessWho" hidden><legend>체스 안의 누구</legend><div class="seg" id="chessList"></div></fieldset>
     <p class="err" role="alert"></p>
     <div class="btns"><button class="go" type="submit" disabled>가져오기</button><button class="plain" type="button" id="cancel">취소</button></div>
   </form>`);
   const f = $("#imp"), err = f.querySelector(".err"), go = f.querySelector(".go");
   const who = () => fam[+f.who.value];
+  const picked = () => [...f.querySelectorAll("input[name=app]:checked")].map(i => i.value);
   // 체스: 파일 안 프로필 중 하나. 같은 이름이 있으면 그것, 없으면 파일이 마지막에 쓰던 사람
   const chessList = () => {
-    const list = TT.chessPeople(file.data);
-    let cur = null; try { cur = JSON.parse(file.data["chess.current"]); } catch {}
+    const d = u?.apps.chess, list = d && picked().includes("chess") ? TT.chessPeople(d) : [];
+    $("#chessWho").hidden = !list.length;
+    if (!list.length) return;
+    let cur = null; try { cur = JSON.parse(d["chess.current"]); } catch {}
     const on = (list.find(p => p.name === who().name) || list.find(p => p.id === cur) || list[0])?.id;
     $("#chessList").innerHTML = list.map(p => `<label><input type="radio" name="cid" value="${esc(p.id)}" ${p.id === on ? "checked" : ""}><span>${esc(p.name || p.id)}</span></label>`).join("");
-    $("#chessWho").hidden = false;
   };
   $("#cancel").onclick = () => parentArea();
-  f.onchange = e => { if (e.target.name === "who" && file?.app === "chess") chessList(); };
+  if (undo) $("#undo").onclick = async () => {
+    if (!confirm(`${undo.name}의 ${appNames(Object.keys(undo.apps))} 진도를 가져오기 전으로 되돌려요.`)) return;
+    const r = await TT.undoRestore();
+    parentArea(r.failed.length ? `${appNames(r.failed)}은(는) 되돌리지 못했어요. 다시 눌러 주세요` : `${r.name}의 진도를 가져오기 전으로 되돌렸어요. 다음에 열 때 받아요`);
+  };
+  f.onchange = e => { if (e.target.name === "who" || e.target.name === "app") { chessList(); go.disabled = !u || !picked().length; } };
   f.f.onchange = async () => {
-    file = null; go.disabled = true; err.textContent = ""; $("#what").textContent = ""; $("#chessWho").hidden = true;
+    u = null; go.disabled = true; err.textContent = ""; $("#what").textContent = ""; $("#appWho").hidden = $("#chessWho").hidden = true;
     const x = f.f.files[0]; if (!x) return;
     if (x.size > 2e6) return err.textContent = "파일이 너무 커요 (2MB까지)";
-    try { file = JSON.parse(await x.text()); } catch { file = null; }
-    if (!file || !STATE_NAMES[file.app] || !TT.clean(file.app, file.data) || !Object.keys(TT.clean(file.app, file.data)).length) { file = null; return err.textContent = "진도백업 파일이 아니에요"; }
-    const at = new Date(file.savedAt);
-    $("#what").textContent = `${STATE_NAMES[file.app]} · ${isNaN(at) ? "날짜 모름" : at.toLocaleString("ko-KR", { dateStyle: "long", timeStyle: "short" })}에 저장한 진도`;
-    if (file.app === "chess") { if (!TT.chessPeople(file.data).length) { file = null; return err.textContent = "체스 안 프로필이 없는 파일이에요"; } chessList(); }
-    go.disabled = false;
+    try { u = TT.unpack(JSON.parse(await x.text())); } catch { u = null; }
+    if (!u) return err.textContent = "백업 파일이 아니에요";
+    const at = new Date(u.savedAt), apps = Object.keys(u.apps);
+    $("#what").textContent = `${u.name ? u.name + "의 " : ""}${isNaN(at) ? "날짜 모름" : at.toLocaleString("ko-KR", { dateStyle: "long", timeStyle: "short" })}에 저장한 백업` + (u.bad.length ? `. ${appNames(u.bad)}은(는) 읽을 수 없어 뺐어요` : "");
+    $("#appList").innerHTML = apps.map(a => `<label><input type="checkbox" name="app" value="${esc(a)}" checked><span>${esc(STATE_NAMES[a] || a)}</span></label>`).join("");
+    $("#appWho").hidden = false;
+    chessList(); go.disabled = false;
   };
   f.onsubmit = async e => {
     e.preventDefault();
-    if (!file) return;
-    const p = who(), r = TT.fromBackup(file, { name: p.name, chessId: f.cid?.value });
-    if (!r) return err.textContent = "가져올 진도가 없어요";
-    if (JSON.stringify(r.data).length > 2e6) return err.textContent = "진도가 너무 커요 (2MB까지)";
-    if (!confirm(`${p.name}의 ${STATE_NAMES[r.app]} 진도를 바꿔요.\n지금 진도는 이 파일로 바뀌어요.`)) return;
+    if (!u || !picked().length) return;
+    const p = who(), apps = {};
+    for (const app of picked()) {
+      const r = TT.fromBackup({ app, data: u.apps[app] }, { name: p.name, chessId: f.cid?.value });
+      if (!r) return err.textContent = `${STATE_NAMES[app] || app}에서 가져올 진도가 없어요`;
+      if (JSON.stringify(r.data).length > 2e6) return err.textContent = "진도가 너무 커요 (2MB까지)";
+      apps[app] = r.data;
+    }
+    if (!confirm(`${p.name}의 ${appNames(Object.keys(apps))} 진도를 바꿔요.\n지금 진도는 이 파일로 바뀌어요. 바꾸기 전 진도는 '가져오기 전으로 되돌리기'로 한 번 되돌릴 수 있어요.`)) return;
     go.disabled = true;
-    const at = await TT.cloudPut(p.id, r.app, r.data);
-    if (!at) { go.disabled = false; return err.textContent = why({}); }
-    parentArea(`${p.name}의 ${STATE_NAMES[r.app]} 진도를 바꿨어요. 다음에 열 때 받아요`);
+    const r = await TT.restoreApps(p.id, p.name, apps);
+    if (!r.ok.length) { go.disabled = false; return err.textContent = `${appNames(r.failed)} 진도를 바꾸지 못했어요. ${why({})}`; }
+    parentArea(`${p.name}의 ${appNames(r.ok)} 진도를 바꿨어요. 다음에 열 때 받아요` + (r.failed.length ? `. ${appNames(r.failed)}은(는) 바꾸지 못했어요` : ""));
   };
 }
 
@@ -769,6 +823,7 @@ const ACTS = {
   },
   edit: b => editForm(b.dataset.i ? fam[+b.dataset.i] : null),
   import: () => importForm(),
+  save: () => saveForm(),
   taps: () => { location.href = "taps.html" + (FAMILY.mock ? location.search : ""); },
   async move(b) {
     const i = +b.dataset.i, j = i + +b.dataset.d;
@@ -796,6 +851,7 @@ boot().then(() => GO && ({
   edit: () => parentArea().then(() => editForm(fam[0])),
   new: () => parentArea().then(() => editForm(null)),
   import: () => parentArea().then(() => importForm()),
+  save: () => parentArea().then(() => saveForm()),
   home: () => ACTS.pick({ dataset: { id: picker.list[0].id } }),
   adult: () => ACTS.pick({ dataset: { id: picker.list.find(p => p.kind === "parent").id } }),
 })[GO]?.());
