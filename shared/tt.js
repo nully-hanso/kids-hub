@@ -118,6 +118,31 @@
     out["chess.current"] = JSON.stringify(who.id);
     return { app: "chess", data: out };
   }
+  // 한 사람 모든 앱 백업 파일: {kind:"teumteum-backup", v:1, name, savedAt, apps:{앱: 진도}}. 진도와 이름만(로그인·id 없음)
+  // 크기: 앱 하나는 JSON 글자 MAX_APP까지. 파일은 앱 수 × 글자 × 3(UTF-8 한 글자 최대 3바이트, 이모지는 글자 2개에 4바이트) + 여유 → 저장한 파일은 늘 가져올 수 있음
+  const MAX_APP = 2e6, MAX_FILE = Object.keys(OWNS).length * MAX_APP * 3 + 1e5;
+  // get(app) → {data, at} | null(진도 없음) | undefined(못 읽음). 못 읽은 앱(failed)이나 너무 큰 앱(big)이 하나라도 있으면 파일 없음
+  async function packAll(name, get, now) {
+    const apps = {}, failed = [], big = [];
+    for (const app of Object.keys(OWNS)) {
+      let row; try { row = await get(app); } catch {}
+      if (row === undefined) { failed.push(app); continue; }
+      const d = row && clean(app, row.data);
+      if (row && !d) { failed.push(app); continue; }
+      if (d && JSON.stringify(d).length > MAX_APP) { big.push(app); continue; }
+      if (d && Object.keys(d).length) apps[app] = d;
+    }
+    return failed.length || big.length ? { failed, big } : { failed, big, file: { kind: "teumteum-backup", v: 1, name, savedAt: new Date(now).toISOString(), apps } };
+  }
+  // 새 파일과 예전 앱 하나짜리(진도백업-*.json {app, savedAt, data}) 모두 → {savedAt, name, apps, bad:[이상한 앱]} | null
+  function unpack(file) {
+    if (!file || typeof file !== "object") return null;
+    const src = file.kind === "teumteum-backup" ? file.apps : file.app ? { [file.app]: file.data } : null;
+    if (!src || typeof src !== "object" || Array.isArray(src)) return null;
+    const apps = {}, bad = [];
+    for (const app in src) { const d = clean(app, src[app]); if (d && Object.keys(d).length) apps[app] = d; else bad.push(app); }
+    return Object.keys(apps).length ? { savedAt: file.savedAt, name: typeof file.name === "string" ? file.name : "", apps, bad } : null;
+  }
   // 누름 세기(tap_count): 키 "사람\t날짜\t앱\t화면\t단추" → 횟수. 보낸 뒤 값이 달라진 것만, 30일 넘은 것은 버림
   const TAP_KEEP = 30;
   function tapDue(taps, sent, oldest) {
@@ -135,7 +160,23 @@
     const [x, y] = at.find(([x, y]) => x >= gap && y >= gap && x + b.w <= v.w - gap && y + b.h <= v.h - gap) || [(v.w - b.w) / 2, v.h - b.h - gap];
     return { x, y };
   }
-  const STATE = { OWNS, clean, claim, keep, plan, hash, grab, chessPeople, fromBackup };
+  // 고른 앱들을 덮어씀(s: localStorage, get/put: 서버). 덮기 전에 앞 진도를 모두 읽어 tt.undo에 쓰고, 정말 써졌을 때만 덮음
+  // 하나도 못 덮으면 그 전 tt.undo를 그대로 둠. 못 덮은 앱은 되돌리기에서 뺌. noUndo: 되돌리기 자료를 못 써서 아무것도 안 덮음
+  async function restoreWith(s, { pid, name, apps }, get, put, now) {
+    const prior = {}, failed = [];
+    for (const app in apps) { let r; try { r = await get(app); } catch {} if (r === undefined) failed.push(app); else prior[app] = (r && clean(app, r.data)) || {}; }
+    if (!Object.keys(prior).length) return { ok: [], failed };
+    const before = S(s, "getItem", "tt.undo");
+    const save = v => { const t = JSON.stringify(v); try { S(s, "setItem", "tt.undo", t); } catch {} return S(s, "getItem", "tt.undo") === t; };
+    const back = () => { try { before == null ? S(s, "removeItem", "tt.undo") : S(s, "setItem", "tt.undo", before); } catch {} };
+    if (!save({ pid, name, at: now, apps: prior })) { back(); return { ok: [], failed: Object.keys(apps), noUndo: true }; }
+    const ok = [];
+    for (const app in prior) { let at = 0; try { at = await put(app, apps[app]); } catch {} (at ? ok : failed).push(app); }
+    if (!ok.length) back();
+    else if (ok.length < Object.keys(prior).length) save({ pid, name, at: now, apps: Object.fromEntries(ok.map(a => [a, prior[a]])) }); // 못 쓰면 앞 것이 남는데, 못 덮은 앱의 앞 진도는 지금과 같아 되돌려도 그대로
+    return { ok, failed };
+  }
+  const STATE = { OWNS, clean, claim, keep, plan, hash, grab, chessPeople, fromBackup, packAll, unpack, restoreWith, MAX_APP, MAX_FILE };
   if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, tapDue, tapPrune, barMove, tourSpot, ...STATE }; return; }
 
   // ── 기기 기록 ──
@@ -363,7 +404,7 @@
     return () => { clearInterval(t); tickRow("story"); close(); flush(); };
   }
 
-  window.TT = { decide, nag, today, bonusOf, setBonus, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut };
+  window.TT = { decide, nag, today, bonusOf, setBonus, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut, backupAll, restoreApps, undoRestore };
 
   // ── 각 앱 안에서 (틈틈의 세계는 여기서 끝: 돌려보내기·재기 없음) ──
   const path = location.pathname;
@@ -373,6 +414,39 @@
     : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-rhythm\//.test(path) ? () => "rhythm" : /\/kids-english-tv\//.test(path) ? tvMode : null;
   if (!APP || /\/kids-hub\//.test(path)) return;
 
+  // ── 엄마 아빠 화면의 백업 저장·가져오기 ──
+  // 이 기기에 아직 안 올린 그 사람 진도(지금 칸 또는 보관함)를 먼저 올림. failed: 못 올림, old: 서버 것이 더 새로워 이 기기 것은 빠짐
+  async function uploadUnsent(pid) {
+    const failed = [], old = [];
+    for (const app of Object.keys(OWNS)) {
+      const live = S(localStorage, "getItem", "tt.owner." + app) === pid, sk = `tt.stash.${pid}.${app}`;
+      const box = live ? { data: grab(localStorage, app), ...read("tt.synced." + app, {}) } : read(sk, null);
+      if (!box || !Object.keys(box.data || {}).length || hash(box.data) === box.h) continue;
+      const row = await cloudGet(pid, app);
+      if (row === undefined) { failed.push(app); continue; }
+      const step = plan({ meta: { at: box.at, h: box.h, sent: box.sent }, row, data: box.data });
+      if (step === "pull") { old.push(app); continue; }
+      const at = step === "push" ? await cloudPut(pid, app, box.data) : row.at;
+      if (!at) { failed.push(app); continue; }
+      const m = { at, h: hash(box.data) };
+      live ? write("tt.synced." + app, { ...read("tt.synced." + app, {}), ...m }) : write(sk, { ...box, ...m });
+    }
+    return { failed, old };
+  }
+  async function backupAll(pid, name) {
+    const up = await uploadUnsent(pid);
+    if (up.failed.length) return up;
+    return { ...(await packAll(name, app => cloudGet(pid, app), Date.now())), old: up.old };
+  }
+  function restoreApps(pid, name, apps) { return restoreWith(localStorage, { pid, name, apps }, app => cloudGet(pid, app), (app, d) => cloudPut(pid, app, d), Date.now()); }
+  async function undoRestore() {
+    const u = read("tt.undo", null);
+    if (!u) return null;
+    const ok = [], failed = [];
+    for (const app in u.apps) (await cloudPut(u.pid, app, u.apps[app]) ? ok : failed).push(app);
+    if (failed.length) write("tt.undo", { ...u, apps: Object.fromEntries(failed.map(a => [a, u.apps[a]])) }); else S(localStorage, "removeItem", "tt.undo");
+    return { name: u.name, ok, failed };
+  }
   if (MOCK && !profile()) {
     write("tt.profile", MOCK === "parent" ? { id: "m2", name: "엄마", kind: "parent", daily_minutes: null, picture: "rabbit" }
       : { id: "m1", name: "하늘", kind: "child", daily_minutes: 40, picture: "fox" });
