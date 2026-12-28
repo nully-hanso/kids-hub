@@ -347,7 +347,7 @@ function renderHome(p) {
 const URLS = { chess: "../chess-trainer/", globe: "../history-globe/", theater: "../kids-english-tv/?m=theater", morning: "../kids-english-tv/?m=morning", maze: "../kids-maze/", rhythm: "../kids-rhythm/" };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-app]");
-  if (b && URLS[b.dataset.app]) location.href = URLS[b.dataset.app];
+  if (b && URLS[b.dataset.app]) { MUSIC.stop(); location.href = URLS[b.dataset.app]; }
   const a = e.target.closest("[data-act]");
   if (a && !a.disabled && ACTS[a.dataset.act]) ACTS[a.dataset.act](a);
 });
@@ -402,12 +402,27 @@ const SHEETS = {
 
 // 첫 화면을 지금 상태로. 아이는 TT(shared/tt.js)가 놀이 기록으로 정해요. 어른은 시간 제한이 없어요
 let forced = null; // ?dev 에서 화면 확인용
+const stateOf = p => {
+  const s = forced || (p.kind === "child" ? TT.today(p) : { state: "play" });
+  return s.state === "ask" && s.nostory ? { ...s, state: "done" } : s; // 이야기를 끈 아이는 첫 화면에서 바로 '오늘은 여기까지'(이 판 끝내기는 앱 안에서만)
+};
+// '오늘은 여기까지'를 잠깐 보여 주고 누가 놀아요로(다른 사람이 고를 수 있게). 그 아이를 다시 고르면 기록으로 또 '오늘은 여기까지'
+// 이야기를 끈 아이도 같은 끝. 오늘만 더 주기는 누가 놀아요 위의 엄마 아빠에서
+const DONE_SHOW = 6000;
+let doneTimer = 0;
 function paint() {
+  MUSIC.sync();
   const p = active();
   if (!p || document.body.classList.contains("gated") || $(".storyv")) return;
   const child = p.kind === "child";
-  let s = forced || (child ? TT.today(p) : { state: "play" });
-  if (s.state === "ask" && s.nostory) s = { ...s, state: "done" }; // 이야기를 끈 아이는 첫 화면에서 바로 '오늘은 여기까지'(이 판 끝내기는 앱 안에서만)
+  const s = stateOf(p);
+  if (s.state === "done" && !forced) doneTimer ||= setTimeout(() => {
+    doneTimer = 0;
+    const q = active();
+    if (!q || document.body.classList.contains("gated") || $(".storyv") || stateOf(q).state !== "done") return;
+    sessionStorage.removeItem("tt.picked"); picker();
+  }, DONE_SHOW);
+  else { clearTimeout(doneTimer); doneTimer = 0; }
   renderHome(p);
   $(".time").hidden = !child;
   if (child) setTime(s);
@@ -419,7 +434,55 @@ function paint() {
   document.querySelectorAll(".dev [data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === (forced?.state || "")));
 }
 setInterval(paint, 15000);
-document.addEventListener("visibilitychange", () => { const p = active(); if (!document.hidden && p) TT.refresh(p).then(paint); });
+document.addEventListener("visibilitychange", () => { MUSIC.sync(); freshen(); const p = active(); if (!document.hidden && p) TT.refresh(p).then(paint); });
+
+// 오래 켜 두면 새로고침: 열린 지 30분이 넘으면 조용할 때 한 번 새로 받음(새 판). 고른 사람·로그인은 저장소에 있어 그대로, 새로 열면 다시 30분
+// 조용하지 않음: 가려짐, 인터넷 없음, 이야기 영상, 어른 화면·로그인·숫자 자판(적는 중이거나 저장이 끝나지 않았을 수 있음)
+const LOADED = Date.now(), STALE = 30 * 60000;
+const quiet = () => !document.hidden && navigator.onLine && !$(".storyv") && !$("#gate .panel, #gate form, #gate .pin");
+function freshen() { if (Date.now() - LOADED > STALE && quiet()) location.reload(); }
+setInterval(freshen, 60000);
+addEventListener("pageshow", e => { if (e.persisted) { freshen(); MUSIC.sync(); } }); // 앱에서 뒤로 와 예전 페이지가 그대로 살아난 때
+addEventListener("pagehide", () => MUSIC.stop());
+
+// 배경음악(틈틈 퍼레이드): 화면이 뜬 뒤에 받고, 첫 터치 뒤 작게. 0.5~68.0초를 되풀이하면 이음매가 없음(음악/대표곡/메모.md)
+// 멈춤: 꺼 둠, 가려짐, 이야기 영상, 앱으로 감, 시간이 끝난 아이. 돌아오면 그 자리에서 이어짐. ambient라 아이패드 무음 모드를 따름
+const MUSIC = (() => {
+  const SRC = "audio/teumteum-parade.mp3", A = 0.5, B = 68.0, VOL = 0.2;
+  let ctx = null, gain, data = null, buf = null, node = null, decoding = false;
+  const on = () => localStorage.getItem("tt.music") !== "off";
+  const want = () => {
+    if (!on() || document.hidden || $(".storyv")) return false;
+    const p = active();
+    return !(p?.kind === "child" && ["last", "done"].includes(stateOf(p).state));
+  };
+  function sync() {
+    if (!ctx) return;
+    if (!want()) { if (ctx.state === "running") ctx.suspend(); return; }
+    if (!buf) {
+      if (data && !decoding) { decoding = true; ctx.decodeAudioData(data.slice(0)).then(b => { buf = b; sync(); }, () => {}); }
+      return;
+    }
+    if (!node) {
+      node = ctx.createBufferSource(); node.buffer = buf; node.loop = true; node.loopStart = A; node.loopEnd = B;
+      node.connect(gain); gain.gain.setValueAtTime(0, ctx.currentTime); gain.gain.linearRampToValueAtTime(VOL, ctx.currentTime + 2);
+      node.start(0, A);
+    }
+    ctx.resume();
+  }
+  // iOS는 손을 뗀 그 순간에만 소리를 열어 줌
+  const unlock = () => {
+    if (!ctx && want()) {
+      try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch {}
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+      ctx = new C(); gain = ctx.createGain(); gain.connect(ctx.destination);
+    }
+    sync();
+  };
+  addEventListener("pointerup", unlock, { passive: true }); addEventListener("keydown", unlock);
+  addEventListener("load", () => fetch(SRC).then(r => r.ok ? r.arrayBuffer() : null).then(b => { data = b; sync(); }, () => {}));
+  return { sync, stop: () => ctx?.state === "running" && ctx.suspend(), on, get state() { return ctx ? ctx.state + (node ? "+play" : "") : "none"; } }; // state: 검사용
+})();
 
 // 이야기는 여기서만: 화면 가득 영상, 다 보면 오늘은 여기까지
 function openStory() {
@@ -430,6 +493,7 @@ function openStory() {
     <button class="go" type="button">다 봤어요</button>`;
   d.querySelector("button").onclick = () => { stop(); d.remove(); paint(); };
   document.body.append(d);
+  MUSIC.sync();
 }
 
 // ?dev 에서만: 화면 상태 바꿔 보기 + iOS 시스템 띠 그려 보기
@@ -481,6 +545,7 @@ function gate(html, { top = false, parent = false } = {}) {
   document.body.classList.add("gated");
   const g = $("#gate");
   g.hidden = false;
+  MUSIC.sync();
   g.innerHTML = (top ? `<header class="top"><h1>${title("teumteum")}<span class="sr">틈틈의 세계</span></h1>${parent ? `<button class="parent" type="button" data-act="parent">엄마 아빠</button>` : ""}</header>` : "")
     + `<div class="gbody">${html}</div>`;
   scrollTo(0, 0);
@@ -639,6 +704,7 @@ async function parentArea(msg = "", focus = "") {
         <button class="plain" type="button" data-act="taps">누른 단추 보기</button>
         <button class="plain" type="button" data-act="save">백업 저장하기</button>
         <button class="plain" type="button" data-act="import">백업 가져오기</button>
+        <button class="plain" type="button" data-act="music">${MUSIC.on() ? "배경음악 끄기" : "배경음악 켜기"}</button>
         <button class="plain" type="button" data-act="changePin">비밀번호 6자리 바꾸기</button>
         <button class="plain" type="button" data-act="logout">이 기기에서 로그아웃</button></section>
     </div></div>`);
@@ -826,6 +892,7 @@ const ACTS = {
   edit: b => editForm(b.dataset.i ? fam[+b.dataset.i] : null),
   import: () => importForm(),
   save: () => saveForm(),
+  music: () => { const on = !MUSIC.on(); localStorage.setItem("tt.music", on ? "on" : "off"); MUSIC.sync(); parentArea(on ? "배경음악을 켰어요" : "배경음악을 껐어요"); },
   taps: () => { location.href = "taps.html" + (FAMILY.mock ? location.search : ""); },
   async move(b) {
     const i = +b.dataset.i, j = i + +b.dataset.d;
