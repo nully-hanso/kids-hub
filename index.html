@@ -864,18 +864,19 @@ function photosForm() {
   const f = $("#pho"), err = f.querySelector(".err"), go = f.querySelector(".go"), who = () => fam[+f.who.value];
   $("#cancel").onclick = () => parentArea(n ? `${who().name}의 그림 ${n}장을 넘겼어요` : "");
   f.onchange = () => { list = []; i = 0; out = null; n = 0; go.textContent = "그림 모으기"; $("#what").textContent = err.textContent = ""; };
+  const lock = on => { go.disabled = on; f.querySelectorAll("fieldset").forEach(x => { x.disabled = on; }); }; // 만드는 동안 사람·그림을 못 바꾸게
   // 다음 묶음을 만들어 둠. 공유는 누른 그 순간에만 되어서, 다 만든 뒤 한 번 더 누름
   const make = async () => {
     const p = who(), files = [];
-    go.disabled = true; out = null;
+    lock(true); out = null;
     try {
       for (; i < list.length && files.length < PHOTO_BATCH; i++) {
         $("#what").textContent = `그림을 만드는 중 ${i + 1}/${list.length}`;
         const b = await photoOf(list[i], lines);
         if (b) files.push(new File([b], `coloring-${n + files.length + 1}.jpg`, { type: "image/jpeg" }));
       }
-    } catch (x) { go.disabled = false; $("#what").textContent = ""; list = []; go.textContent = "그림 모으기"; return err.textContent = "그림을 읽지 못했어요. 다시 눌러 주세요"; }
-    go.disabled = false;
+    } catch (x) { lock(false); $("#what").textContent = ""; list = []; go.textContent = "그림 모으기"; return err.textContent = "그림을 읽지 못했어요. 다시 눌러 주세요"; }
+    lock(false);
     if (!files.length) { $("#what").textContent = n ? "" : "칠한 그림이 없어요"; return done(p); }
     out = { files, at: list[i - 1].at };
     $("#what").textContent = `그림 ${files.length}장을 만들었어요` + (i < list.length ? `. 남은 ${list.length - i}장은 이어서 넣어요` : "");
@@ -895,11 +896,12 @@ function photosForm() {
       mark(p);
       return i < list.length ? make() : done(p);
     }
-    err.textContent = ""; $("#what").textContent = "그림을 찾는 중";
-    try { list = await coloringPictures(p.id); } catch (x) { $("#what").textContent = ""; return err.textContent = "그림을 읽지 못했어요. 다시 눌러 주세요"; }
+    err.textContent = ""; $("#what").textContent = "그림을 찾는 중"; lock(true);
+    try { list = await coloringPictures(p.id); } catch (x) { lock(false); $("#what").textContent = ""; return err.textContent = "그림을 읽지 못했어요. 다시 눌러 주세요"; }
+    lock(false);
     const since = f.all.value ? 0 : (read(localStorage, PUT) || {})[p.id] || 0;
     list = list.filter(x => x.at > since); i = 0;
-    if (!list.length) return $("#what").textContent = since ? "지난번에 넣은 뒤로 새로 칠한 그림이 없어요" : `${p.name}이(가) 이 기기에서 칠한 그림이 없어요`;
+    if (!list.length) return $("#what").textContent = since ? "지난번에 넣은 뒤로 새로 칠한 그림이 없어요" : `${p.name}의 그림이 이 기기에 없어요`;
     make();
   };
 }
