@@ -304,7 +304,7 @@ const APPS = {
   morning: { name: "아침 극장",   title: "morning", art: () => poster("morning", true) },
   maze:    { name: "선택해 미로", title: "maze",    art: () => poster("maze") },
   rhythm:  { name: "기덕쿵",    title: "rhythm",  art: () => poster("rhythm", false, "gideokkung") },
-  coloring: { name: COLORING_NAME,  title: "coloring", art: () => poster("coloring") },
+  coloring: { name: COLORING_NAME,  title: "coloring", art: () => poster("coloring", false, "coloring-1") },
 };
 for (const id in APPS) APPS[id].resumes = !!TT.RESUMES[id]; // 정말 이어지는 앱(shared/tt.js에 한 곳)
 
