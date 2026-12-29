@@ -149,13 +149,13 @@ console.log("tour rules ok");
 // 새해 인트로 그림: 어느 화면이든 꼭 보일 곳이 화면 안에(위는 시계 아래로), 넉넉하면 화면을 꽉 채움
 {
   const { fitArt } = ctx.TT_RULES, near = 0.5;
-  for (const a of [{ w: 1600, h: 1200, safe: [.05, .08, .95, .74] }, { w: 1080, h: 2340, safe: [.02, .13, .98, .71] }])
+  for (const a of [{ w: 2048, h: 1536, safe: [.09, .083, .9, .74] }, { w: 1270, h: 2752, safe: [.09, .165, .91, .75] }])
     for (const [w, h] of [[1180, 820], [1133, 660], [1366, 1024], [820, 1180], [744, 1133], [390, 844], [390, 664], [844, 390], [320, 568], [1920, 900]])
       for (const top of [0, 68]) {
         const r = fitArt({ w, h }, a, top), [x0, y0, x1, y1] = a.safe;
         assert.ok(r.x + x0 * r.w >= -near && r.x + x1 * r.w <= w + near && r.y + y0 * r.h >= top - near && r.y + y1 * r.h <= h + near, `${a.w} ${w}x${h}`);
       }
-  const r = fitArt({ w: 1024, h: 768 }, { w: 1600, h: 1200, safe: [.05, .1, .95, .74] }, 68);
+  const r = fitArt({ w: 1024, h: 768 }, { w: 2048, h: 1536, safe: [.09, .1, .9, .74] }, 68);
   assert.deepEqual([r.x, r.y, r.w, r.h].map(Math.round), [0, 0, 1024, 768]);
   console.log("intro art ok");
 }

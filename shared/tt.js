@@ -426,44 +426,34 @@
 
   // ── 새해 인트로: 입구와 앱마다 하루에 처음 열 때 한 번(이 기기 기준), 3초. 누르면 바로 넘어감. 앱은 뒤에서 그대로 준비됨 ──
   const NY_DAYS = ["2027-01-01", "2027-02-07"]; // 보이는 날(처음과 끝 날 포함)
-  // 그림 바꾸기: img/newyear/에 새 그림 셋(ipad·phone·2027.webp)을 넣고 아래 줄 끝의 "draft/"를 지움. draft가 있으면 임시 그림이라 localhost에서만 보임
-  const NY_ART = "/kids-hub/img/newyear/draft/", NY_DRAFT = /draft/.test(NY_ART);
-  // 자리는 그림 크기에 대한 비율. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027), num: 2027의 [가운데 x, 위 y, 너비], say: 말풍선 아래 y, tip: 꼬리 끝(양의 머리 바로 위)
+  // 2027 글자: 새 글자를 img/newyear/에 넣고 NY_NUM에 이름을 적음. 그림 안에 함께 그려져 있으면 "". 이름에 draft가 있으면 임시라 인트로가 localhost에서만 보임
+  const NY_ART = "/kids-hub/img/newyear/", NY_NUM = "draft-2027.webp", NY_DRAFT = /draft/.test(NY_NUM);
+  // 자리는 그림 크기에 대한 비율. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027), num: 2027 글자의 [가운데 x, 위 y, 너비]
   const NY_PICS = [
-    { src: "ipad.webp", w: 1600, h: 1200, safe: [.05, .08, .95, .74], num: [.5, .09, .4], say: .45, tip: [.645, .575] },
-    { src: "phone.webp", w: 1080, h: 2340, safe: [.02, .13, .98, .71], num: [.5, .14, .72], say: .5, tip: [.66, .555] },
+    { src: "ipad.webp", w: 2048, h: 1536, safe: [.09, .083, .9, .74], num: [.5, .083, .384] },
+    { src: "phone.webp", w: 1270, h: 2752, safe: [.09, .165, .91, .75], num: [.5, .165, .8] },
   ];
-  const NY_SAY = { hub: "새해 복 많이 받아!", rhythm: "새해에는 신나는 일이 쿵덕쿵덕!", chess: "천천히 생각해도 괜찮은 한 해!", globe: "새해에는 더 넓은 세상을 만나자!", theater: "새해에는 웃을 일이 가득!", maze: "어느 길로 가도 즐거운 한 해!" }; // 없는 앱(얀의 물감·아침 극장)은 hub의 말
   const NY_WAIT = 1200, NY_SHOW = 3000; // 그림을 기다리는 시간(넘으면 인트로 없이 앱으로), 보이는 시간
   function newYear(app) {
     const day = (LOCAL && Q.get("ttday")) || dayKey(); // localhost에서만 ?ttday=2027-01-01
     if ((NY_DRAFT && !LOCAL) || day < NY_DAYS[0] || day > NY_DAYS[1] || read("tt.newyear", {})[app] === day) return;
     const still = matchMedia("(prefers-reduced-motion:reduce)").matches, root = document.createElement("div");
-    root.className = "tt-ny"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "새해 인사");
+    root.className = "tt-ny"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "2027 새해 인사");
     root.innerHTML = `<style>
 .tt-ny{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:#cfe0dc;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .tt-ny>*{position:absolute;margin:0;padding:0;max-width:none;max-height:none;opacity:0;pointer-events:none}
 .tt-ny.tt-ny-on>*{opacity:1}.tt-ny .tt-ny-bg{inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(24px)}
-.tt-ny p{width:max-content;box-sizing:border-box;padding:.62em 1em .5em;border-radius:1.1em;background:#FFFBF0;color:#3A2A22;font-family:"Jua",ui-rounded,"Apple SD Gothic Neo",sans-serif;font-weight:400;line-height:1.3;letter-spacing:0;text-align:center;word-break:keep-all}
-.tt-ny svg{width:28px;overflow:visible;fill:#FFFBF0}
-.tt-ny small{left:12px;bottom:12px;padding:4px 10px;background:#000;color:#fff;font:16px sans-serif}
 @media (prefers-reduced-motion:no-preference){.tt-ny{transition:opacity .3s ease-in}.tt-ny>*{transition:opacity .4s ease-out}}
-.tt-ny.tt-ny-off{opacity:0}</style><img class="tt-ny-bg" alt=""><img class="tt-ny-pic" alt=""><img class="tt-ny-num" alt="2027"><svg viewBox="0 0 28 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H28L14 10Z"/></svg><p></p>${NY_DRAFT ? "<small>임시 그림</small>" : ""}`;
-    const [bg, pic, num] = root.querySelectorAll("img"), tail = root.querySelector("svg"), say = root.querySelector("p");
-    say.textContent = NY_SAY[app] || NY_SAY.hub;
+.tt-ny.tt-ny-off{opacity:0}</style><img class="tt-ny-bg" alt=""><img class="tt-ny-pic" alt="">${NY_NUM && `<img class="tt-ny-num" alt="" src="${NY_ART + NY_NUM}">`}`;
+    const [bg, pic, num] = root.querySelectorAll("img");
     const view = () => ({ w: innerWidth, h: innerHeight });
     const pick = () => { const v = view(), off = a => Math.abs(Math.log(v.w / v.h / (a.w / a.h))); return off(NY_PICS[0]) <= off(NY_PICS[1]) ? NY_PICS[0] : NY_PICS[1]; }; // 화면 비율에 더 가까운 그림
     let art = null, timer = 0, done = false;
     const place = () => {
       if (!art) return;
-      const v = view(), r = fitArt(v, art, v.h > 500 ? 68 : 0), X = f => r.x + f * r.w, Y = f => r.y + f * r.h; // 68: iPad 시계 줄(tt.css --tt-sys)
-      const size = Math.max(22, Math.min(40, v.w * .032));
+      const v = view(), r = fitArt(v, art, v.h > 500 ? 68 : 0); // 68: iPad 시계 줄(tt.css --tt-sys)
       pic.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
-      num.style.cssText = `left:${X(art.num[0] - art.num[2] / 2)}px;top:${Y(art.num[1])}px;width:${art.num[2] * r.w}px;height:auto`;
-      say.style.cssText = `font-size:${size}px;max-width:${v.w - 24}px;left:0;top:0`;
-      const w = say.offsetWidth, x = Math.max(12, Math.min(v.w - 12 - w, X(art.tip[0]) - w / 2));
-      say.style.left = x + "px"; say.style.top = Y(art.say) - say.offsetHeight + "px";
-      tail.style.cssText = `left:${X(art.tip[0]) - 14}px;top:${Y(art.say) - 1}px;height:${Math.max(10, (art.tip[1] - art.say) * r.h)}px`;
+      if (num) num.style.cssText = `left:${r.x + (art.num[0] - art.num[2] / 2) * r.w}px;top:${r.y + art.num[1] * r.h}px;width:${art.num[2] * r.w}px;height:auto`;
     };
     const get = src => new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = no; i.fetchPriority = "high"; i.src = NY_ART + src; });
     const use = a => { art = a; bg.src = pic.src = NY_ART + a.src; place(); };
@@ -488,10 +478,9 @@
     EV.forEach(t => addEventListener(t, eat, { capture: true, passive: false }));
     addEventListener("resize", turn); addEventListener("tt:pause", drop);
     document.documentElement.append(root);
-    if (!document.querySelector('link[href*="family=Jua"]')) document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
     timer = setTimeout(() => { timer = setTimeout(drop, 50); }, NY_WAIT); // 한 번 더: 앱 준비로 화면이 멈췄다 풀릴 때 이미 받은 그림을 놓치지 않게
-    const a = pick(); num.src = NY_ART + "2027.webp";
-    Promise.all([get(a.src), get("2027.webp")]).then(() => {
+    const a = pick();
+    Promise.all([a.src, NY_NUM].filter(Boolean).map(get)).then(() => {
       if (done) return;
       clearTimeout(timer); use(a); turn();
       if (still) root.classList.add("tt-ny-on"); else requestAnimationFrame(() => root.classList.add("tt-ny-on"));
