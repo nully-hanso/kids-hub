@@ -40,6 +40,10 @@
 @media (max-width: 600px) and (orientation: portrait) {
   :root { --tt-sys: max(calc(env(safe-area-inset-top, 0px) + 14px), 62px); }
 }
+/* iPad 가로: iPadOS 27은 시계 줄(32px)의 두 배인 64px까지 화면을 흐리게 덮음. 그 아래 4px부터(얀의 물감 --top과 같은 식). 휴대폰 가로(높이 500 이하)는 위 값 그대로 */
+@media (orientation: landscape) and (min-height: 501px) {
+  :root { --tt-sys: max(68px, calc(env(safe-area-inset-top, 0px) * 2 + 4px)); }
+}
 
 /* ── 부품 ── */
 /* 버튼: 보조 = 테두리 알약, 주 = .tt-go 꽉 찬 알약 */
