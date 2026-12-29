@@ -170,6 +170,7 @@ h1, h2, h3, .time, .why, .sname, .seg span, .ava, .pname b, .plog b, .plain { fo
 .form .go { margin: 0; align-self: stretch; height: 68px; font-size: 26px; }
 fieldset { border: 0; padding: 0; display: grid; gap: 10px; }
 fieldset[hidden] { display: none; }
+.two { display: flex; flex-wrap: wrap; gap: 16px 48px; }
 legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 .seg { display: flex; flex-wrap: wrap; gap: 12px; }
 .seg label, .pic { position: relative; cursor: pointer; }
@@ -728,15 +729,22 @@ async function parentArea(msg = "", focus = "") {
 }
 const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "기덕쿵", coloring: COLORING_NAME, tv: "영어 TV", story: "마지막 이야기" };
 
+// 그리는 손(얀의 물감이 읽음): 서버 칸 없이 이 기기에만 {사람id: "left"}. 오른손이면 지움. tt.js가 바꿔 끼우지 않는 이름이라 모든 앱에서 그대로 보이고 백업·동기화에도 안 들어감
+const HAND = "tt.hand";
+const hands = () => { const m = read(localStorage, HAND); return m && typeof m === "object" && !Array.isArray(m) ? m : {}; };
+const setHand = (id, left) => { const m = hands(); if (left) m[id] = "left"; else delete m[id]; try { localStorage.setItem(HAND, JSON.stringify(m)); } catch {} };
+
 function editForm(p) {
   const used = fam.map(x => x.picture);
   const v = p || { name: "", kind: "child", daily_minutes: 40, picture: Object.keys(ANIMALS).find(a => !used.includes(a)) || "fox" };
+  const hand = p && hands()[p.id] === "left" ? "left" : "right";
   const opt = (name, val, label, on) => `<label><input type="radio" name="${name}" value="${val}" ${String(val) === String(on) ? "checked" : ""}><span>${label}</span></label>`;
   gate(`<form class="panel edit" id="edit" novalidate>
     <h2>${p ? "프로필 고치기" : "새 프로필"}</h2>
     <label class="field"><span>이름</span><input name="pname" value="${esc(v.name)}" maxlength="20" required autocomplete="off"></label>
     <fieldset><legend>그림</legend><div class="pics">${Object.keys(ANIMALS).map(id => `<label class="pic"><input type="radio" name="picture" value="${id}" ${id === v.picture ? "checked" : ""}>${ava(id)}</label>`).join("")}</div></fieldset>
-    <fieldset><legend>아이 · 어른</legend><div class="seg">${opt("kind", "child", "아이", v.kind)}${opt("kind", "parent", "어른", v.kind)}</div></fieldset>
+    <div class="two"><fieldset><legend>아이 · 어른</legend><div class="seg">${opt("kind", "child", "아이", v.kind)}${opt("kind", "parent", "어른", v.kind)}</div></fieldset>
+    <fieldset><legend>그리는 손</legend><div class="seg">${opt("hand", "right", "오른손", hand)}${opt("hand", "left", "왼손", hand)}</div></fieldset></div>
     <fieldset class="mins"><legend>하루 놀이 시간</legend><div class="seg">${[20, 30, 40, 60].map(m => opt("minutes", m, m + "분", v.daily_minutes ?? 40)).join("")}</div></fieldset>
     <fieldset class="mins"><legend>놀이가 끝나면 마지막 이야기</legend><div class="seg">${opt("story", "on", "봐요", v.story === false ? "off" : "on")}${opt("story", "off", "안 봐요", v.story === false ? "off" : "on")}</div></fieldset>
     <p class="rule" id="rule"></p>
@@ -755,6 +763,7 @@ function editForm(p) {
     if (p) row.id = p.id; else row.sort = fam.reduce((m, x) => Math.max(m, x.sort + 1), 0);
     try {
       const saved = await FAMILY.save(row);
+      setHand(saved.id, f.hand.value === "left");
       if (active()?.id === saved.id) setActive(saved);
       parentArea("저장했어요");
     } catch (x) { err.textContent = why(x); }
@@ -762,6 +771,7 @@ function editForm(p) {
   if (p) $("#del").onclick = async () => {
     if (!confirm(`${p.name} 프로필을 지울까요?\n이 프로필의 진도와 놀이 기록도 함께 지워져요.`)) return;
     try { await FAMILY.remove(p.id); } catch (x) { err.textContent = why(x); return; }
+    setHand(p.id, false);
     if (active()?.id === p.id) forget();
     parentArea("지웠어요");
   };
