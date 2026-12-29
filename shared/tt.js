@@ -27,11 +27,11 @@
     if (lastRest != null && now < lastRest + REST * MIN) return { ...base, state: "rest", restLeft: (lastRest + REST * MIN - now) / MIN };
     const R = Math.max(1, Math.ceil(D / BLOCK)) - 1, cap = u => Math.min(Math.floor(u / BLOCK), R), need = cap(used); // 쉬는 경계 수, 지나온 것
     // 쉰 횟수: 쉬기 줄 + 경계를 지난 뒤 10분 넘게 안 논 틈(화면을 끈 시간 등, 적지 않고 셈). 한 틈은 한 번만
-    let done = 0, u = 0, end = -Infinity, rested = false;
-    const gap = t => { if (!rested && cap(u) > done && t - end >= REST * MIN) { done++; rested = true; } };
+    let done = 0, u = 0, end = -Infinity, rested = false; // u: ms로 더함(used와 같은 셈)
+    const gap = t => { if (!rested && cap(u / MIN) > done && t - end >= REST * MIN) { done++; rested = true; } };
     for (const r of rows.filter(r => r.kind !== "story").sort((a, b) => a.s - b.s)) {
       if (r.kind === "rest") { done++; rested = true; continue; }
-      gap(r.s); const e = Math.min(r.e ?? now, now); u += Math.max(0, e - r.s) / MIN; end = Math.max(end, e); rested = false;
+      gap(r.s); const e = Math.min(r.e ?? now, now); u += Math.max(0, e - r.s); end = Math.max(end, e); rested = false;
     }
     gap(now);
     let at; // 지금 걸린 경계: "last" 또는 몇 번째 쉬기

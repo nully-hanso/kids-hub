@@ -92,6 +92,10 @@ assert.equal(kid([p20, rest20, { kind: "play", s: T0 + 32 * M, e: T0 + 52 * M }]
 // 다른 기기 기록이 늦게 와 틈을 메우면 쉰 것이 아님, 놀이 시간은 실제 줄만
 x = kid([p20, { kind: "play", s: T0 + 22 * M, e: T0 + 28 * M }], T0 + 35 * M);
 assert.equal(x.state, "ask"); assert.equal(x.used, 26); assert.equal(x.restFrom, T0 + 28 * M);
+// 놀이 줄 여러 개의 합이 정확히 20분: 소수 오차 없이 경계로 셈(끄고 12분이면 쉰 것)
+const parts = [277000, 441000, 136000, 44000, 302000]; let at0 = T0;
+const split = parts.map(ms => ({ kind: "play", s: at0, e: (at0 += ms) }));
+x = kid(split, at0 + 12 * M); assert.equal(x.used, 20); assert.equal(x.state, "play");
 // 20분 전에 쉰 틈은 세지 않음
 assert.equal(kid([{ kind: "play", s: T0, e: T0 + 10 * M }, { kind: "play", s: T0 + 40 * M, e: T0 + 50 * M }], T0 + 50 * M).state, "ask");
 // 어른은 막지 않음
