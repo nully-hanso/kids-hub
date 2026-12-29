@@ -706,6 +706,7 @@ async function parentArea(msg = "", focus = "") {
         <button class="plain" type="button" data-act="taps">누른 단추 보기</button>
         <button class="plain" type="button" data-act="save">백업 저장하기</button>
         <button class="plain" type="button" data-act="import">백업 가져오기</button>
+        <button class="plain" type="button" data-act="photos">색칠한 그림 사진첩에 넣기</button>
         <button class="plain" type="button" data-act="music">${MUSIC.on() ? "배경음악 끄기" : "배경음악 켜기"}</button>
         <button class="plain" type="button" data-act="changePin">비밀번호 6자리 바꾸기</button>
         <button class="plain" type="button" data-act="logout">이 기기에서 로그아웃</button></section>
@@ -769,7 +770,7 @@ function editForm(p) {
 // 진도 백업: 한 사람의 서버 진도(app_state)를 앱 모두 파일 하나로 저장하고, 그 파일(또는 예전 앱 하나짜리 진도백업-*.json)을 되돌림. 엄마 아빠 화면 안에서만
 const STATE_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", "english-tv": "영어 TV", maze: "선택해 미로", rhythm: "기덕쿵" };
 const appNames = list => list.map(a => STATE_NAMES[a] || a).join(", ");
-const whoSeg = () => `<fieldset><legend>누구 진도</legend><div class="seg">${fam.map((p, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"}><span>${esc(p.name)}</span></label>`).join("")}</div></fieldset>`;
+const whoSeg = (what = "진도") => `<fieldset><legend>누구 ${what}</legend><div class="seg">${fam.map((p, i) => `<label><input type="radio" name="who" value="${i}" ${i ? "" : "checked"}><span>${esc(p.name)}</span></label>`).join("")}</div></fieldset>`;
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 function saveForm() {
@@ -804,6 +805,102 @@ function saveForm() {
     out = { who: p.name, file: new File([JSON.stringify(r.file)], `틈틈백업-${p.name}-${ymd(new Date())}.json`, { type: "application/json" }) };
     $("#what").textContent = `${appNames(apps)} 진도가 들어 있어요` + (r.old.length ? `. 이 기기에서 논 ${appNames(r.old)} 진도는 서버 것이 더 새로워서 빠졌어요` : "");
     go.textContent = "파일로 저장";
+  };
+}
+
+// 색칠한 그림 사진첩에 넣기: 얀의 물감이 이 기기 IndexedDB에 둔 그림을 읽기만 해서 흰 바탕+색+선(곱하기)으로 합쳐 공유 창에 넘김. 아이는 아무것도 안 누름
+// 읽기만: 없는 데이터베이스를 열면 빈 버전 1이 생겨 색칠 앱이 옛 판으로 알므로, 업그레이드가 시작되면 취소. 버전을 정하지 않아 올리지도 않음. 다 읽으면 바로 닫음
+function coloringPictures(who) {
+  return new Promise((ok, no) => {
+    const r = indexedDB.open("kids-coloring");
+    r.onupgradeneeded = () => r.transaction.abort();
+    r.onerror = () => r.error?.name === "AbortError" ? ok([]) : no(r.error);
+    r.onsuccess = () => {
+      const d = r.result, got = {}, range = IDBKeyRange.bound([who], [who, []]);
+      d.onversionchange = () => d.close();
+      if (!["live", "art"].every(n => d.objectStoreNames.contains(n))) { d.close(); return ok([]); }
+      const t = d.transaction(["live", "art"]);
+      ["live", "art"].forEach(n => { t.objectStore(n).getAll(range).onsuccess = e => { got[n] = e.target.result; }; });
+      t.oncomplete = () => {
+        d.close();
+        const gone = new Set(got.art.filter(a => a.gone).map(a => a.id)); // 바구니에 넣은 그림
+        ok([...got.live, ...got.art.filter(a => !got.live.some(v => v.id === a.id))].filter(x => !gone.has(x.id)).sort((a, b) => a.at - b.at)); // live = 칠하는 중, art보다 새것
+      };
+      t.onabort = () => { d.close(); no(t.error); };
+    };
+  });
+}
+const PHOTO_BATCH = 10; // shortcut: 공유 한 번에 10장. iPad의 공유 한도를 재 보지 않음, 넘치면 줄이기
+const loadImg = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+// 그림 하나를 선 그림 크기(2400×1792)로 합침. 칠한 곳이 없으면 null
+async function photoOf(x, lines) {
+  const sm = photoOf.sm ||= Object.assign(document.createElement("canvas"), { width: 1200, height: 896 }).getContext("2d", { willReadFrequently: true });
+  const big = photoOf.big ||= Object.assign(document.createElement("canvas"), { width: 2400, height: 1792 }).getContext("2d");
+  sm.clearRect(0, 0, 1200, 896);
+  if (x.raw) sm.putImageData(x.raw, 0, 0);
+  else { const b = await createImageBitmap(x.png); sm.drawImage(b, 0, 0); b.close(); }
+  if (!new Uint32Array(sm.getImageData(0, 0, 1200, 896).data.buffer).some(v => v)) return null;
+  const line = lines[x.pic] ||= await loadImg(`../kids-coloring/art/l${x.pic + 1}.png`);
+  big.globalCompositeOperation = "source-over"; big.fillStyle = "#fff"; big.fillRect(0, 0, 2400, 1792);
+  big.drawImage(sm.canvas, 0, 0, 2400, 1792);
+  big.globalCompositeOperation = "multiply"; big.drawImage(line, 0, 0, 2400, 1792);
+  return new Promise(ok => big.canvas.toBlob(ok, "image/jpeg", .92));
+}
+// 지난번에 넣은 그림까지의 때(at), 사람마다. 그림이 이 기기에만 있듯 이것도 이 기기에만
+const PUT = "tt.photos";
+
+function photosForm() {
+  let list = [], i = 0, out = null, n = 0;
+  const lines = {};
+  gate(`<form class="panel edit" id="pho" novalidate>
+    <h2>색칠한 그림 사진첩에 넣기</h2>
+    <p class="rule">이 기기에서 칠한 그림을 모아요. 공유 창에서 "이미지 저장"을 누르면 사진첩에 들어가요.</p>
+    ${whoSeg("그림")}
+    <fieldset><legend>어떤 그림</legend><div class="seg"><label><input type="radio" name="all" value="" checked><span>새로 칠한 그림</span></label><label><input type="radio" name="all" value="1"><span>모든 그림</span></label></div></fieldset>
+    <p class="rule" id="what" role="status"></p>
+    <p class="err" role="alert"></p>
+    <div class="btns"><button class="go" type="submit">그림 모으기</button><button class="plain" type="button" id="cancel">닫기</button></div>
+  </form>`);
+  const f = $("#pho"), err = f.querySelector(".err"), go = f.querySelector(".go"), who = () => fam[+f.who.value];
+  $("#cancel").onclick = () => parentArea(n ? `${who().name}의 그림 ${n}장을 넘겼어요` : "");
+  f.onchange = () => { list = []; i = 0; out = null; n = 0; go.textContent = "그림 모으기"; $("#what").textContent = err.textContent = ""; };
+  // 다음 묶음을 만들어 둠. 공유는 누른 그 순간에만 되어서, 다 만든 뒤 한 번 더 누름
+  const make = async () => {
+    const p = who(), files = [];
+    go.disabled = true; out = null;
+    try {
+      for (; i < list.length && files.length < PHOTO_BATCH; i++) {
+        $("#what").textContent = `그림을 만드는 중 ${i + 1}/${list.length}`;
+        const b = await photoOf(list[i], lines);
+        if (b) files.push(new File([b], `coloring-${n + files.length + 1}.jpg`, { type: "image/jpeg" }));
+      }
+    } catch (x) { go.disabled = false; $("#what").textContent = ""; list = []; go.textContent = "그림 모으기"; return err.textContent = "그림을 읽지 못했어요. 다시 눌러 주세요"; }
+    go.disabled = false;
+    if (!files.length) { $("#what").textContent = n ? "" : "칠한 그림이 없어요"; return done(p); }
+    out = { files, at: list[i - 1].at };
+    $("#what").textContent = `그림 ${files.length}장을 만들었어요` + (i < list.length ? `. 남은 ${list.length - i}장은 이어서 넣어요` : "");
+    go.textContent = "사진첩에 넣기";
+  };
+  const mark = p => { const m = read(localStorage, PUT) || {}; m[p.id] = Math.max(m[p.id] || 0, out.at); localStorage.setItem(PUT, JSON.stringify(m)); n += out.files.length; out = null; };
+  const done = p => { list = []; go.textContent = "그림 모으기"; if (n) parentArea(`${p.name}의 그림 ${n}장을 넘겼어요`); };
+  const download = () => out.files.forEach(file => { const a = document.createElement("a"); a.href = URL.createObjectURL(file); a.download = file.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); });
+  f.onsubmit = async e => {
+    e.preventDefault();
+    const p = who();
+    if (out) {
+      err.textContent = "";
+      if (!navigator.canShare?.({ files: out.files })) download();
+      else try { await navigator.share({ files: out.files }); }
+      catch (x) { if (x.name !== "AbortError") err.textContent = "공유 창을 열지 못했어요. 다시 눌러 주세요"; return; } // 취소하면 넣은 것으로 치지 않음
+      mark(p);
+      return i < list.length ? make() : done(p);
+    }
+    err.textContent = ""; $("#what").textContent = "그림을 찾는 중";
+    try { list = await coloringPictures(p.id); } catch (x) { $("#what").textContent = ""; return err.textContent = "그림을 읽지 못했어요. 다시 눌러 주세요"; }
+    const since = f.all.value ? 0 : (read(localStorage, PUT) || {})[p.id] || 0;
+    list = list.filter(x => x.at > since); i = 0;
+    if (!list.length) return $("#what").textContent = since ? "지난번에 넣은 뒤로 새로 칠한 그림이 없어요" : `${p.name}이(가) 이 기기에서 칠한 그림이 없어요`;
+    make();
   };
 }
 
@@ -894,6 +991,7 @@ const ACTS = {
   edit: b => editForm(b.dataset.i ? fam[+b.dataset.i] : null),
   import: () => importForm(),
   save: () => saveForm(),
+  photos: () => photosForm(),
   music: () => { const on = !MUSIC.on(); localStorage.setItem("tt.music", on ? "on" : "off"); MUSIC.sync(); parentArea(on ? "배경음악을 켰어요" : "배경음악을 껐어요"); },
   taps: () => { location.href = "taps.html" + (FAMILY.mock ? location.search : ""); },
   async move(b) {
@@ -923,6 +1021,7 @@ boot().then(() => GO && ({
   new: () => parentArea().then(() => editForm(null)),
   import: () => parentArea().then(() => importForm()),
   save: () => parentArea().then(() => saveForm()),
+  photos: () => parentArea().then(() => photosForm()),
   home: () => ACTS.pick({ dataset: { id: picker.list[0].id } }),
   adult: () => ACTS.pick({ dataset: { id: picker.list.find(p => p.kind === "parent").id } }),
 })[GO]?.());
