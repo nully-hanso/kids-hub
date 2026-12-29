@@ -422,7 +422,7 @@
   // 영어 TV는 입구 주소(?m=morning|theater)로 앱 이름을 정함. 옛 주소면 저장된 mode
   const tvMode = () => { const m = new URLSearchParams(location.search).get("m") || read("mode", null); return m === "morning" || m === "theater" ? m : "tv"; };
   const APP = /\/chess-trainer\//.test(path) ? () => "chess" : /\/history-globe\//.test(path) ? () => "globe"
-    : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-rhythm\//.test(path) ? () => "rhythm" : /\/kids-english-tv\//.test(path) ? tvMode : null;
+    : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-rhythm\//.test(path) ? () => "rhythm" : /\/kids-coloring\//.test(path) ? () => "coloring" : /\/kids-english-tv\//.test(path) ? tvMode : null;
   if (!APP || /\/kids-hub\//.test(path)) return;
 
   // ── 엄마 아빠 화면의 백업 저장·가져오기 ──
@@ -465,11 +465,12 @@
   }
 
   // 진도 바꿔 끼우기는 앱보다 먼저여야 해서, <head>에서 defer 없이 읽었을 때만 함(예전 html이 defer로 읽으면 하지 않음)
-  const SAPP = { chess: "chess", globe: "globe", maze: "maze", rhythm: "rhythm" }[APP()] || "english-tv";
+  // 색칠공부: 그림은 IndexedDB에 사람마다 따로 둬서 바꿔 끼울 칸이 없음(OWNS·백업에도 없음)
+  const SAPP = { chess: "chess", globe: "globe", maze: "maze", rhythm: "rhythm", coloring: "" }[APP()] ?? "english-tv";
   const early = document.readyState === "loading" && !document.currentScript?.defer;
   if (early && profile()) {
     let ss = null; try { ss = sessionStorage; } catch {}
-    try { claim(localStorage, SAPP, profile().id, Date.now(), ss); } catch {} // 저장공간이 꽉 차도 앱은 열림
+    try { if (SAPP) claim(localStorage, SAPP, profile().id, Date.now(), ss); } catch {} // 저장공간이 꽉 차도 앱은 열림
     document.documentElement.dataset.ttProfile = ""; // 앱 안 사람 바꾸기는 숨김 (사람은 틈틈의 세계가 정함)
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inApp); else inApp();
