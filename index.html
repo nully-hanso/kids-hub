@@ -434,7 +434,7 @@ function paint() {
   document.querySelectorAll(".dev [data-k]").forEach(b => b.setAttribute("aria-pressed", b.dataset.k === (forced?.state || "")));
 }
 setInterval(paint, 15000);
-document.addEventListener("visibilitychange", () => { MUSIC.sync(); freshen(); const p = active(); if (!document.hidden && p) TT.refresh(p).then(paint); });
+document.addEventListener("visibilitychange", () => { MUSIC.sync(); freshen(); const p = active(); if (!document.hidden && p) { paint(); TT.refresh(p).then(paint); } }); // 켜자마자 지금 기록으로, 받은 뒤 한 번 더
 
 // 오래 켜 두면 새로고침: 열린 지 30분이 넘으면 조용할 때 한 번 새로 받음(새 판). 고른 사람·로그인은 저장소에 있어 그대로, 새로 열면 다시 30분
 // 조용하지 않음: 가려짐, 인터넷 없음, 이야기 영상, 어른 화면·로그인·숫자 자판(적는 중이거나 저장이 끝나지 않았을 수 있음)

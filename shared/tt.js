@@ -25,10 +25,18 @@
     const D = daily ?? 40, T = D + (bonus || 0), base = { used, daily: T, left: Math.max(0, T - used) };
     const rests = of("rest").map(r => r.s).sort((a, b) => a - b), lastRest = rests[rests.length - 1];
     if (lastRest != null && now < lastRest + REST * MIN) return { ...base, state: "rest", restLeft: (lastRest + REST * MIN - now) / MIN };
-    const R = Math.max(1, Math.ceil(D / BLOCK)) - 1, need = Math.min(Math.floor(used / BLOCK), R); // 쉬는 경계 수, 지나온 것
+    const R = Math.max(1, Math.ceil(D / BLOCK)) - 1, cap = u => Math.min(Math.floor(u / BLOCK), R), need = cap(used); // 쉬는 경계 수, 지나온 것
+    // 쉰 횟수: 쉬기 줄 + 경계를 지난 뒤 10분 넘게 안 논 틈(화면을 끈 시간 등, 적지 않고 셈). 한 틈은 한 번만
+    let done = 0, u = 0, end = -Infinity, rested = false; // u: ms로 더함(used와 같은 셈)
+    const gap = t => { if (!rested && cap(u / MIN) > done && t - end >= REST * MIN) { done++; rested = true; } };
+    for (const r of rows.filter(r => r.kind !== "story").sort((a, b) => a.s - b.s)) {
+      if (r.kind === "rest") { done++; rested = true; continue; }
+      gap(r.s); const e = Math.min(r.e ?? now, now); u += Math.max(0, e - r.s); end = Math.max(end, e); rested = false;
+    }
+    gap(now);
     let at; // 지금 걸린 경계: "last" 또는 몇 번째 쉬기
     if (used >= T) { if (of("story").length) return { ...base, state: "done" }; at = "last"; }
-    else if (rests.length < need) at = need;
+    else if (done < need) { at = need; base.restFrom = Math.min(end, now); } // 쉬기는 마지막 놀이가 끝난 때부터
     else return { ...base, state: "play" };
     const until = grace && grace.at === at ? grace.until : 0;
     if (until > now) return { ...base, state: "play", at, graceLeft: (until - now) / MIN };
@@ -354,13 +362,16 @@
     if (F("ttgrace")) grace = { at: decide({ ...args(p), rows, now }).at, until: F("ttgrace") === "on" ? LOAD + 3 * MIN : 1 };
     const s = decide({ ...args(p), rows, now, grace });
     if (s.state !== "due") return s;
-    startRest(p); // 5분 더 놀기가 끝남: 쉬는 시간 시작
+    startRest(p, s.restFrom); // 5분 더 놀기가 끝남: 쉬는 시간 시작(마지막 놀이가 끝난 때부터)
     return today(p);
   }
   const bonusOf = id => { const b = read("tt.bonus", {})[id]; return b && b.day === dayStart() ? b.min : 0; }; // 그날만, 다음 날이면 0
   const setBonus = (id, min) => { const all = read("tt.bonus", {}); for (const k in all) if (all[k].day !== dayStart()) delete all[k]; if (min) all[id] = { day: dayStart(), min }; else delete all[id]; write("tt.bonus", all); };
   const args = p => ({ kind: p.kind, daily: p.daily_minutes, bonus: bonusOf(p.id), story: p.story });
-  function startRest(p) { const now = Date.now(); add({ p: p.id, app: "hub", kind: "rest", s: now, e: now + REST * MIN }); flush(); }
+  // 바로 쉬기: 마지막 놀이가 끝난 때부터(화면을 끄고 이미 쉰 만큼 빠짐)
+  function startRest(p, from = decide({ ...args(p), rows: rowsFor(p.id, dayStart()), now: Date.now() }).restFrom) {
+    const s = Math.min(from ?? Date.now(), Date.now()); add({ p: p.id, app: "hub", kind: "rest", s, e: s + REST * MIN }); flush();
+  }
   function extend(p) { const s = today(p); write("tt.grace", { p: p.id, day: dayStart(), at: s.at, until: Date.now() + GRACE * MIN }); }
   // 14일 동안 앱마다 {min, last}
   function stats(p) {
