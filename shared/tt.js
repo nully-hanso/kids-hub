@@ -184,8 +184,15 @@
     else if (ok.length < Object.keys(prior).length) save({ pid, name, at: now, apps: Object.fromEntries(ok.map(a => [a, prior[a]])) }); // 못 쓰면 앞 것이 남는데, 못 덮은 앱의 앞 진도는 지금과 같아 되돌려도 그대로
     return { ok, failed };
   }
+  // 새해 인트로 그림 놓기: 화면(v)을 꽉 채우되 꼭 보일 곳(a.safe = [왼, 위, 오른, 아래] 0~1)이 잘리면 그만큼만 줄임. top: 맨 위 시계 자리
+  function fitArt(v, a, top) {
+    const [x0, y0, x1, y1] = a.safe, k = Math.min(Math.max(v.w / a.w, v.h / a.h), v.w / ((x1 - x0) * a.w), (v.h - top) / ((y1 - y0) * a.h));
+    const at = (size, view, lo, s0, s1) => { let p = (view - size) / 2; if (size >= view) p = Math.min(0, Math.max(view - size, p)); return Math.max(lo - s0 * size, Math.min(view - s1 * size, p)); };
+    const w = a.w * k, h = a.h * k;
+    return { x: at(w, v.w, 0, x0, x1), y: at(h, v.h, top, y0, y1), w, h };
+  }
   const STATE = { OWNS, clean, claim, keep, plan, hash, grab, chessPeople, fromBackup, packAll, unpack, restoreWith, MAX_APP, MAX_FILE };
-  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, tapDue, tapPrune, barMove, tourSpot, ...STATE }; return; }
+  if (typeof document === "undefined") { globalThis.TT_RULES = { decide, nag, tapDue, tapPrune, barMove, tourSpot, fitArt, ...STATE }; return; }
 
   // ── 기기 기록 ──
   const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
@@ -417,13 +424,89 @@
 
   window.TT = { decide, nag, today, bonusOf, setBonus, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut, backupAll, restoreApps, undoRestore };
 
+  // ── 새해 인트로: 입구와 앱마다 하루에 처음 열 때 한 번(이 기기 기준), 3초. 누르면 바로 넘어감. 앱은 뒤에서 그대로 준비됨 ──
+  const NY_DAYS = ["2027-01-01", "2027-02-07"]; // 보이는 날(처음과 끝 날 포함)
+  // 그림 바꾸기: img/newyear/에 새 그림 셋(ipad·phone·2027.webp)을 넣고 아래 줄 끝의 "draft/"를 지움. draft가 있으면 임시 그림이라 localhost에서만 보임
+  const NY_ART = "/kids-hub/img/newyear/draft/", NY_DRAFT = /draft/.test(NY_ART);
+  // 자리는 그림 크기에 대한 비율. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027), num: 2027의 [가운데 x, 위 y, 너비], say: 말풍선 아래 y, tip: 꼬리 끝(양의 머리 바로 위)
+  const NY_PICS = [
+    { src: "ipad.webp", w: 1600, h: 1200, safe: [.05, .08, .95, .74], num: [.5, .09, .4], say: .45, tip: [.645, .575] },
+    { src: "phone.webp", w: 1080, h: 2340, safe: [.02, .13, .98, .71], num: [.5, .14, .72], say: .5, tip: [.66, .555] },
+  ];
+  const NY_SAY = { hub: "새해 복 많이 받아!", rhythm: "새해에는 신나는 일이 쿵덕쿵덕!", chess: "천천히 생각해도 괜찮은 한 해!", globe: "새해에는 더 넓은 세상을 만나자!", theater: "새해에는 웃을 일이 가득!", maze: "어느 길로 가도 즐거운 한 해!" }; // 없는 앱(얀의 물감·아침 극장)은 hub의 말
+  const NY_WAIT = 1200, NY_SHOW = 3000; // 그림을 기다리는 시간(넘으면 인트로 없이 앱으로), 보이는 시간
+  function newYear(app) {
+    const day = (LOCAL && Q.get("ttday")) || dayKey(); // localhost에서만 ?ttday=2027-01-01
+    if ((NY_DRAFT && !LOCAL) || day < NY_DAYS[0] || day > NY_DAYS[1] || read("tt.newyear", {})[app] === day) return;
+    const still = matchMedia("(prefers-reduced-motion:reduce)").matches, root = document.createElement("div");
+    root.className = "tt-ny"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "새해 인사");
+    root.innerHTML = `<style>
+.tt-ny{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:#cfe0dc;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tt-ny>*{position:absolute;margin:0;padding:0;max-width:none;max-height:none;opacity:0;pointer-events:none}
+.tt-ny.tt-ny-on>*{opacity:1}.tt-ny .tt-ny-bg{inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(24px)}
+.tt-ny p{width:max-content;box-sizing:border-box;padding:.62em 1em .5em;border-radius:1.1em;background:#FFFBF0;color:#3A2A22;font-family:"Jua",ui-rounded,"Apple SD Gothic Neo",sans-serif;font-weight:400;line-height:1.3;letter-spacing:0;text-align:center;word-break:keep-all}
+.tt-ny svg{width:28px;overflow:visible;fill:#FFFBF0}
+.tt-ny small{left:12px;bottom:12px;padding:4px 10px;background:#000;color:#fff;font:16px sans-serif}
+@media (prefers-reduced-motion:no-preference){.tt-ny{transition:opacity .3s ease-in}.tt-ny>*{transition:opacity .4s ease-out}}
+.tt-ny.tt-ny-off{opacity:0}</style><img class="tt-ny-bg" alt=""><img class="tt-ny-pic" alt=""><img class="tt-ny-num" alt="2027"><svg viewBox="0 0 28 10" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H28L14 10Z"/></svg><p></p>${NY_DRAFT ? "<small>임시 그림</small>" : ""}`;
+    const [bg, pic, num] = root.querySelectorAll("img"), tail = root.querySelector("svg"), say = root.querySelector("p");
+    say.textContent = NY_SAY[app] || NY_SAY.hub;
+    const view = () => ({ w: innerWidth, h: innerHeight });
+    const pick = () => { const v = view(), off = a => Math.abs(Math.log(v.w / v.h / (a.w / a.h))); return off(NY_PICS[0]) <= off(NY_PICS[1]) ? NY_PICS[0] : NY_PICS[1]; }; // 화면 비율에 더 가까운 그림
+    let art = null, timer = 0, done = false;
+    const place = () => {
+      if (!art) return;
+      const v = view(), r = fitArt(v, art, v.h > 500 ? 68 : 0), X = f => r.x + f * r.w, Y = f => r.y + f * r.h; // 68: iPad 시계 줄(tt.css --tt-sys)
+      const size = Math.max(22, Math.min(40, v.w * .032));
+      pic.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
+      num.style.cssText = `left:${X(art.num[0] - art.num[2] / 2)}px;top:${Y(art.num[1])}px;width:${art.num[2] * r.w}px;height:auto`;
+      say.style.cssText = `font-size:${size}px;max-width:${v.w - 24}px;left:0;top:0`;
+      const w = say.offsetWidth, x = Math.max(12, Math.min(v.w - 12 - w, X(art.tip[0]) - w / 2));
+      say.style.left = x + "px"; say.style.top = Y(art.say) - say.offsetHeight + "px";
+      tail.style.cssText = `left:${X(art.tip[0]) - 14}px;top:${Y(art.say) - 1}px;height:${Math.max(10, (art.tip[1] - art.say) * r.h)}px`;
+    };
+    const get = src => new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = no; i.fetchPriority = "high"; i.src = NY_ART + src; });
+    const use = a => { art = a; bg.src = pic.src = NY_ART + a.src; place(); };
+    // 돌리면 그 모양의 그림을 받은 뒤에 바꿈. 그동안은 지금 그림을 줄여서 보임
+    const turn = () => { place(); const a = pick(); if (art && a !== art) get(a.src).then(() => { if (!done && a === pick()) use(a); }, () => {}); };
+    // 누름이 뒤의 앱으로 가지 않게 맨 먼저 받아 삼킴. 사라지는 동안에도(손을 뗀 뒤 늦게 오는 click까지)
+    const EV = ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "keydown", "keyup"];
+    const eat = e => {
+      if (e.metaKey || e.ctrlKey) return;
+      e.stopImmediatePropagation(); if (e.cancelable && !/^touch/.test(e.type)) e.preventDefault();
+      if (e.type === "pointerup" || e.type === "click" || e.type === "keydown") end();
+    };
+    const gone = () => { root.remove(); EV.forEach(t => removeEventListener(t, eat, true)); removeEventListener("resize", turn); };
+    function end(quick) {
+      if (done) return;
+      done = true; clearTimeout(timer); removeEventListener("tt:pause", drop);
+      if (art) write("tt.newyear", { ...read("tt.newyear", {}), [app]: day }); // 정말 본 날만 적음. 보는 중에 진도를 받아 다시 읽으면 처음부터 다시 보임
+      if (quick) return gone();
+      root.classList.add("tt-ny-off"); setTimeout(gone, 350);
+    }
+    const drop = () => end(true); // 그림이 없거나 늦음, 쉬는 시간 덮개가 뜸
+    EV.forEach(t => addEventListener(t, eat, { capture: true, passive: false }));
+    addEventListener("resize", turn); addEventListener("tt:pause", drop);
+    document.documentElement.append(root);
+    if (!document.querySelector('link[href*="family=Jua"]')) document.head.insertAdjacentHTML("beforeend", '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&display=swap">');
+    timer = setTimeout(() => { timer = setTimeout(drop, 50); }, NY_WAIT); // 한 번 더: 앱 준비로 화면이 멈췄다 풀릴 때 이미 받은 그림을 놓치지 않게
+    const a = pick(); num.src = NY_ART + "2027.webp";
+    Promise.all([get(a.src), get("2027.webp")]).then(() => {
+      if (done) return;
+      clearTimeout(timer); use(a); turn();
+      if (still) root.classList.add("tt-ny-on"); else requestAnimationFrame(() => root.classList.add("tt-ny-on"));
+      timer = setTimeout(end, NY_SHOW);
+    }, drop);
+  }
+
   // ── 각 앱 안에서 (틈틈의 세계는 여기서 끝: 돌려보내기·재기 없음) ──
   const path = location.pathname;
   // 영어 TV는 입구 주소(?m=morning|theater)로 앱 이름을 정함. 옛 주소면 저장된 mode
   const tvMode = () => { const m = new URLSearchParams(location.search).get("m") || read("mode", null); return m === "morning" || m === "theater" ? m : "tv"; };
   const APP = /\/chess-trainer\//.test(path) ? () => "chess" : /\/history-globe\//.test(path) ? () => "globe"
     : /\/kids-maze\//.test(path) ? () => "maze" : /\/kids-rhythm\//.test(path) ? () => "rhythm" : /\/kids-coloring\//.test(path) ? () => "coloring" : /\/kids-english-tv\//.test(path) ? tvMode : null;
-  if (!APP || /\/kids-hub\//.test(path)) return;
+  if (/\/kids-hub\//.test(path)) return newYear("hub");
+  if (!APP) return;
 
   // ── 엄마 아빠 화면의 백업 저장·가져오기 ──
   // 이 기기에 아직 안 올린 그 사람 진도(지금 칸 또는 보관함)를 먼저 올림. failed: 못 올림, old: 서버 것이 더 새로워 이 기기 것은 빠짐
@@ -473,6 +556,8 @@
     try { if (SAPP) claim(localStorage, SAPP, profile().id, Date.now(), ss); } catch {} // 저장공간이 꽉 차도 앱은 열림
     document.documentElement.dataset.ttProfile = ""; // 앱 안 사람 바꾸기는 숨김 (사람은 틈틈의 세계가 정함)
   }
+  // 새해 인트로는 정말 놀 수 있을 때만(누가 노는지 고르러 가거나 쉬는 시간이면 안 보임)
+  try { const p = profile(); if (p && sessionStorage.getItem("tt.picked") && (p.kind !== "child" || today(p).state === "play")) newYear(APP()); } catch {}
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", inApp); else inApp();
   function inApp() {
 
