@@ -288,6 +288,7 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 <script src="shared/cloud-config.js"></script>
 <script src="shared/family.js"></script>
 <script src="shared/tt.js"></script>
+<script src="shared/coloring-name.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PLAY = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3.2v11.6c0 .7.8 1.1 1.4.7l8.6-5.8a.85.85 0 0 0 0-1.4L6.4 2.5C5.8 2.1 5 2.5 5 3.2z" fill="currentColor"/></svg>`;
@@ -303,7 +304,7 @@ const APPS = {
   morning: { name: "아침 극장",   title: "morning", art: () => poster("morning", true) },
   maze:    { name: "선택해 미로", title: "maze",    art: () => poster("maze") },
   rhythm:  { name: "기덕쿵",    title: "rhythm",  art: () => poster("rhythm", false, "gideokkung") },
-  coloring: { name: "색칠공부",  title: "coloring", art: () => poster("coloring") },
+  coloring: { name: COLORING_NAME,  title: "coloring", art: () => poster("coloring") },
 };
 for (const id in APPS) APPS[id].resumes = !!TT.RESUMES[id]; // 정말 이어지는 앱(shared/tt.js에 한 곳)
 
@@ -724,7 +725,7 @@ async function parentArea(msg = "", focus = "") {
   // 특별한 날 어른이 미리 주는 시간. 이 기기에만, 그날만(다음 날 저절로 사라짐)
   $("#plog").onchange = e => { const i = e.target; if (i.dataset.id) { TT.setBonus(i.dataset.id, +i.value); parentArea(+i.value ? `오늘만 ${i.value}분 더 줬어요` : "오늘 더 준 시간을 뺐어요"); } };
 }
-const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "기덕쿵", coloring: "색칠공부", tv: "영어 TV", story: "마지막 이야기" };
+const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "기덕쿵", coloring: COLORING_NAME, tv: "영어 TV", story: "마지막 이야기" };
 
 function editForm(p) {
   const used = fam.map(x => x.picture);
