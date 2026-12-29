@@ -734,7 +734,7 @@
   addEventListener("pagehide", () => { close(); flush(); });
 
   // 진도 올리기: 열 때 서버와 맞추고, 2분마다·화면을 떠날 때 바뀐 것만. 실패하면 다음에 다시
-  if (!early) return;
+  if (!early || !SAPP) return; // 색칠공부: 올릴 진도 칸이 없음
   const up = () => syncApp(SAPP, p.id), bye = () => beacon(SAPP, p.id);
   up();
   setInterval(up, 2 * MIN);
