@@ -64,6 +64,36 @@ assert.equal(decide({ kind: "child", daily: 40, story: false, rows: full, now: T
 assert.equal(decide({ kind: "child", daily: 40, story: false, rows: [{ kind: "play", s: T0, e: T0 + 20 * M }], now: T0 + 20 * M }).nostory, false); // 쉬는 경계는 그대로
 // 열린 줄(e 없음)은 지금까지로 셈
 assert.equal(decide({ kind: "child", daily: 40, rows: [{ kind: "play", s: T0 }], now: T0 + 12 * M }).used, 12);
+// 화면을 끈 시간도 쉰 시간: 경계(20분)를 지난 뒤 마지막 놀이 끝부터 10분이면 쉰 것, 덜 됐으면 쉬기는 그때부터
+const kid = (rows, now, grace = null, daily = 40) => decide({ kind: "child", daily, rows, now, grace });
+const p20 = { kind: "play", s: T0, e: T0 + 20 * M };
+x = kid([p20], T0 + 23 * M); // 3분 끄고 켬: 묻고, 바로 쉬면 7분 남음
+assert.equal(x.state, "ask"); assert.equal(x.restFrom, T0 + 20 * M);
+assert.equal(kid([p20, { kind: "rest", s: x.restFrom }], T0 + 23 * M).restLeft, 7);
+assert.equal(kid([p20], T0 + 30 * M).state, "play"); // 10분
+assert.equal(kid([p20], T0 + 80 * M).state, "play"); // 60분
+assert.equal(kid([p20, { kind: "play", s: T0 + 80 * M, e: T0 + 95 * M }], T0 + 95 * M).state, "play"); // 다시 놀아도 같은 경계에서 안 물음
+// 5분 더 놀기 중에 끔(22분): 켤 때 쉬기는 22분부터, 10분 넘었으면 쉰 것
+const g22 = [{ kind: "play", s: T0, e: T0 + 22 * M }], gr = { at: 1, until: T0 + 25 * M };
+x = kid(g22, T0 + 26 * M, gr); assert.equal(x.state, "due"); assert.equal(x.restFrom, T0 + 22 * M);
+assert.equal(kid([...g22, { kind: "rest", s: x.restFrom }], T0 + 26 * M, gr).restLeft, 6);
+assert.equal(kid(g22, T0 + 33 * M, gr).state, "play");
+assert.equal(kid([{ kind: "play", s: T0, e: T0 + 24 * M }], T0 + 24 * M, gr).state, "play"); // 켜 두고 노는 동안은 그대로
+// 바로 쉬기 누르고 끔: 시계대로
+assert.equal(kid([p20, rest20], T0 + 27 * M).restLeft, 3);
+assert.equal(kid([p20, rest20], T0 + 31 * M).state, "play");
+// 경계가 둘인 날(60분): 끈 틈으로 첫 쉬기, 두 번째는 다시 경계에서
+const two = [p20, { kind: "play", s: T0 + 35 * M, e: T0 + 55 * M }];
+x = kid(two, T0 + 60 * M, null, 60); assert.equal(x.state, "ask"); assert.equal(x.at, 2); assert.equal(x.restFrom, T0 + 55 * M);
+assert.equal(kid(two, T0 + 66 * M, null, 60).state, "play");
+x = kid([...two, { kind: "play", s: T0 + 66 * M, e: T0 + 86 * M }], T0 + 86 * M, null, 60); assert.equal(x.state, "ask"); assert.equal(x.last, true);
+// 쉬기 줄과 그 뒤 끈 틈은 한 번만 셈
+assert.equal(kid([p20, rest20, { kind: "play", s: T0 + 32 * M, e: T0 + 52 * M }], T0 + 52 * M, null, 60).state, "ask");
+// 다른 기기 기록이 늦게 와 틈을 메우면 쉰 것이 아님, 놀이 시간은 실제 줄만
+x = kid([p20, { kind: "play", s: T0 + 22 * M, e: T0 + 28 * M }], T0 + 35 * M);
+assert.equal(x.state, "ask"); assert.equal(x.used, 26); assert.equal(x.restFrom, T0 + 28 * M);
+// 20분 전에 쉰 틈은 세지 않음
+assert.equal(kid([{ kind: "play", s: T0, e: T0 + 10 * M }, { kind: "play", s: T0 + 40 * M, e: T0 + 50 * M }], T0 + 50 * M).state, "ask");
 // 어른은 막지 않음
 assert.equal(decide({ kind: "parent", daily: null, rows: full, now: T0 + 50 * M }).state, "play");
 
