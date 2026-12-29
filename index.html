@@ -226,7 +226,7 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 .storyv .go { margin: 0; height: 64px; font-size: 24px; }
 
 /* 부모 검토용: 세로 iPad·iPhone */
-@media (orientation: portrait), (max-width: 860px) {
+@media (orientation: portrait), (max-width: 900px) { /* 작은 포스터 넷(196px)이 한 줄에 들어가는 폭부터 가로 배치 */
   .app { height: auto; min-height: 100svh; padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); gap: 22px; }
   .top { gap: 8px 12px; }
   .top h1 svg { height: 30px; }
@@ -288,6 +288,7 @@ legend { font-size: 20px; color: var(--dim); padding: 0; margin-bottom: 10px; }
 <script src="shared/cloud-config.js"></script>
 <script src="shared/family.js"></script>
 <script src="shared/tt.js"></script>
+<script src="shared/coloring-name.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const PLAY = `<svg viewBox="0 0 18 18" aria-hidden="true"><path d="M5 3.2v11.6c0 .7.8 1.1 1.4.7l8.6-5.8a.85.85 0 0 0 0-1.4L6.4 2.5C5.8 2.1 5 2.5 5 3.2z" fill="currentColor"/></svg>`;
@@ -303,12 +304,13 @@ const APPS = {
   morning: { name: "아침 극장",   title: "morning", art: () => poster("morning", true) },
   maze:    { name: "선택해 미로", title: "maze",    art: () => poster("maze") },
   rhythm:  { name: "기덕쿵",    title: "rhythm",  art: () => poster("rhythm", false, "gideokkung") },
+  coloring: { name: COLORING_NAME,  title: "coloring", art: () => poster("coloring", false, "coloring-2") },
 };
 for (const id in APPS) APPS[id].resumes = !!TT.RESUMES[id]; // 정말 이어지는 앱(shared/tt.js에 한 곳)
 
 // 추천 세 개: 앞 = 이어하기(어제·오늘 마지막으로 한 앱이 정말 이어질 때) 아니면 제일 많이 한 것,
 // 둘째 = 14일 동안 가장 오래 한 것, 셋째 = 남은 것 중 가장 오래 안 한 것. 기록이 없으면 이 순서대로
-const ORDER = ["chess", "theater", "globe", "morning", "maze", "rhythm"];
+const ORDER = ["chess", "theater", "globe", "morning", "maze", "rhythm", "coloring"];
 const dayStart = back => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - back); return +d; };
 const first = (list, f) => list.slice().sort((a, b) => f(a) - f(b))[0];
 let lastApp = null; // 마지막으로 한 앱. "이어서 할 수 있어"는 이 앱이 정말 이어질 때만
@@ -344,7 +346,7 @@ function renderHome(p) {
 }
 
 // 누르면 그 앱으로. 아침 극장·영+튜브는 같은 영어 TV 앱(주소 ?m=로 입구를 나눔)
-const URLS = { chess: "../chess-trainer/", globe: "../history-globe/", theater: "../kids-english-tv/?m=theater", morning: "../kids-english-tv/?m=morning", maze: "../kids-maze/", rhythm: "../kids-rhythm/" };
+const URLS = { chess: "../chess-trainer/", globe: "../history-globe/", theater: "../kids-english-tv/?m=theater", morning: "../kids-english-tv/?m=morning", maze: "../kids-maze/", rhythm: "../kids-rhythm/", coloring: "../kids-coloring/" };
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-app]");
   if (b && URLS[b.dataset.app]) { MUSIC.stop(); location.href = URLS[b.dataset.app]; }
@@ -723,7 +725,7 @@ async function parentArea(msg = "", focus = "") {
   // 특별한 날 어른이 미리 주는 시간. 이 기기에만, 그날만(다음 날 저절로 사라짐)
   $("#plog").onchange = e => { const i = e.target; if (i.dataset.id) { TT.setBonus(i.dataset.id, +i.value); parentArea(+i.value ? `오늘만 ${i.value}분 더 줬어요` : "오늘 더 준 시간을 뺐어요"); } };
 }
-const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "기덕쿵", tv: "영어 TV", story: "마지막 이야기" };
+const LOG_NAMES = { chess: "신중한 체스", globe: "곧곳의 역사", theater: "영+튜브", morning: "아침 극장", maze: "선택해 미로", rhythm: "기덕쿵", coloring: COLORING_NAME, tv: "영어 TV", story: "마지막 이야기" };
 
 function editForm(p) {
   const used = fam.map(x => x.picture);
@@ -774,7 +776,7 @@ function saveForm() {
   let out = null;
   gate(`<form class="panel edit" id="sav" novalidate>
     <h2>백업 저장하기</h2>
-    <p class="rule">한 사람의 진도를 앱 모두 파일 하나로 저장해요. 진도와 이름만 들어가요.</p>
+    <p class="rule">한 사람의 진도를 앱 모두 파일 하나로 저장해요. 진도와 이름만 들어가요. 색칠한 그림은 그 기기에만 있어서 들어가지 않아요.</p>
     ${whoSeg()}
     <p class="rule" id="what" role="status"></p>
     <p class="err" role="alert"></p>
