@@ -425,7 +425,7 @@
   window.TT = { decide, nag, today, bonusOf, setBonus, stats, refresh, familyToday, startRest, extend, story, flush, RESUMES, restIdea, ...STATE, cloudPut, backupAll, restoreApps, undoRestore };
 
   // ── 새해 인트로: 입구와 앱마다 하루에 처음 열 때 한 번(이 기기 기준), 3초. 누르면 바로 넘어감. 앱은 뒤에서 그대로 준비됨 ──
-  const NY_DAYS = ["2027-01-01", "2027-02-07"]; // 보이는 날(처음과 끝 날 포함)
+  const NY_DAYS = ["2026-12-30", "2027-02-07"]; // 보이는 날(처음과 끝 날 포함)
   // 그림(img/newyear/)에 2027까지 그려져 있음. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027 숫자), 그림 크기에 대한 비율 [왼, 위, 오른, 아래]
   const NY_ART = "/kids-hub/img/newyear/", NY_PICS = [
     { src: "ipad.webp", w: 2048, h: 1536, safe: [.13, .163, .875, .71] },
