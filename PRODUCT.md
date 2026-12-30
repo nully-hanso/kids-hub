@@ -17,7 +17,7 @@ static HTML/CSS/JS (one page, no framework), GitHub Pages under nully-hanso.gith
 
 ## Product Purpose
 
-틈틈의 세계 is the single front door to the apps the parent builds for the child (chess, 곧곳의 지구 world-history globe, maze, English TV split into 아침 방송 and 극장, a rhythm game later). It turns "I want to do everything" into a system: a daily play budget, a nudge to rest, and a calm ending, so the rules run themselves instead of being argued.
+틈틈의 세계 is the single front door to the apps the parent builds for the child (chess, 곧곳의 역사 world-history globe, maze, English TV split into 아침 방송 and 극장, a rhythm game later). It turns "I want to do everything" into a system: a daily play budget, a nudge to rest, and a calm ending, so the rules run themselves instead of being argued.
 
 Success: the child can see at a glance what to tap and how much play is left, picks one thing he is curious about, accepts the rest break and the end of the day without a fight.
 
@@ -42,9 +42,9 @@ Not a store or a feed. A parent-made gate whose job is restraint as much as fun:
 
 ## Brand Commitments
 
-- Name: **틈틈의 세계** (틈 = a gap in time and a gap in space). Sister naming: 곧곳의 지구 (곧 = time, 곳 = place).
+- Name: **틈틈의 세계** (틈 = a gap in time and a gap in space). Sister naming: 곧곳의 역사 (곧 = time, 곳 = place).
 - The parent's four reasons for building these apps, used to judge every feature: **연결 (connection), 확장 (expansion), 재미 (fun), 절제 (restraint).** Fun never at the cost of restraint.
-- Family apps use the Jua typeface.
+- Korean typefaces: Jua for buttons, titles and short labels; Pretendard for text meant to be read.
 - Parent's explicit direction for this surface: the interface must show exactly what to tap first; layout, hierarchy and usability before decoration; the base interface stays clean so each app's own character shows. Rejected so far: white card grid with emoji, a LEGO-town illustration, a truck time marker.
 
 ## Evidence on Hand
@@ -62,5 +62,5 @@ Not a store or a feed. A parent-made gate whose job is restraint as much as fun:
 
 ## Accessibility & Inclusion
 
-- Child reads short Korean words; sentences are hard (inferred from the conversation, not confirmed). Meaning must not depend on reading.
+- Keep on-screen text short. Meaning must not depend on reading.
 - Large touch targets for small fingers; landscape iPad first, parent checks on iPhone portrait too.
