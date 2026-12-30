@@ -428,8 +428,8 @@
   const NY_DAYS = ["2027-01-01", "2027-02-07"]; // 보이는 날(처음과 끝 날 포함)
   // 그림(img/newyear/)에 2027까지 그려져 있음. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027 숫자), 그림 크기에 대한 비율 [왼, 위, 오른, 아래]
   const NY_ART = "/kids-hub/img/newyear/", NY_PICS = [
-    { src: "ipad.webp", w: 2048, h: 1536, safe: [.09, .08, .9, .735] },
-    { src: "phone.webp", w: 1270, h: 2752, safe: [.06, .234, .975, .75] },
+    { src: "ipad.webp", w: 2048, h: 1536, safe: [.13, .163, .875, .71] },
+    { src: "phone.webp", w: 1270, h: 2752, safe: [.105, .264, .9, .71] },
   ];
   const NY_WAIT = 1200, NY_SHOW = 3000; // 그림을 기다리는 시간(넘으면 인트로 없이 앱으로), 보이는 시간
   function newYear(app) {
