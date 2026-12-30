@@ -426,39 +426,42 @@
 
   // ── 새해 인트로: 입구와 앱마다 하루에 처음 열 때 한 번(이 기기 기준), 3초. 누르면 바로 넘어감. 앱은 뒤에서 그대로 준비됨 ──
   const NY_DAYS = ["2027-01-01", "2027-02-07"]; // 보이는 날(처음과 끝 날 포함)
-  // 2027 글자: 새 글자를 img/newyear/에 넣고 NY_NUM에 이름을 적음. 그림 안에 함께 그려져 있으면 "". 이름에 draft가 있으면 임시라 인트로가 localhost에서만 보임
-  const NY_ART = "/kids-hub/img/newyear/", NY_NUM = "draft-2027.webp", NY_DRAFT = /draft/.test(NY_NUM);
-  // 자리는 그림 크기에 대한 비율. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027), num: 2027 글자의 [가운데 x, 위 y, 너비]
-  const NY_PICS = [
-    { src: "ipad.webp", w: 2048, h: 1536, safe: [.09, .083, .9, .74], num: [.5, .083, .384] },
-    { src: "phone.webp", w: 1270, h: 2752, safe: [.09, .165, .91, .75], num: [.5, .165, .8] },
+  // 그림(img/newyear/)에 2027까지 그려져 있음. safe: 잘리면 안 되는 곳(여섯 얼굴과 2027 숫자), 그림 크기에 대한 비율 [왼, 위, 오른, 아래]
+  const NY_ART = "/kids-hub/img/newyear/", NY_PICS = [
+    { src: "ipad.webp", w: 2048, h: 1536, safe: [.09, .08, .9, .735] },
+    { src: "phone.webp", w: 1270, h: 2752, safe: [.06, .234, .975, .75] },
   ];
   const NY_WAIT = 1200, NY_SHOW = 3000; // 그림을 기다리는 시간(넘으면 인트로 없이 앱으로), 보이는 시간
   function newYear(app) {
     const day = (LOCAL && Q.get("ttday")) || dayKey(); // localhost에서만 ?ttday=2027-01-01
-    if ((NY_DRAFT && !LOCAL) || day < NY_DAYS[0] || day > NY_DAYS[1] || read("tt.newyear", {})[app] === day) return;
+    if (day < NY_DAYS[0] || day > NY_DAYS[1] || read("tt.newyear", {})[app] === day) return;
     const still = matchMedia("(prefers-reduced-motion:reduce)").matches, root = document.createElement("div");
     root.className = "tt-ny"; root.setAttribute("role", "dialog"); root.setAttribute("aria-label", "2027 새해 인사");
     root.innerHTML = `<style>
-.tt-ny{position:fixed;inset:0;z-index:2147483647;overflow:hidden;background:#cfe0dc;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+.tt-ny{position:fixed;inset:0;width:100vw;z-index:2147483647;overflow:hidden;background:#cfe0dc;cursor:pointer;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
 .tt-ny>*{position:absolute;margin:0;padding:0;max-width:none;max-height:none;opacity:0;pointer-events:none}
-.tt-ny.tt-ny-on>*{opacity:1}.tt-ny .tt-ny-bg{inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(24px)}
+.tt-ny.tt-ny-on>*{opacity:1}.tt-ny .tt-ny-bg{filter:blur(24px)}
 @media (prefers-reduced-motion:no-preference){.tt-ny{transition:opacity .3s ease-in}.tt-ny>*{transition:opacity .4s ease-out}}
-.tt-ny.tt-ny-off{opacity:0}</style><img class="tt-ny-bg" alt=""><img class="tt-ny-pic" alt="">${NY_NUM && `<img class="tt-ny-num" alt="" src="${NY_ART + NY_NUM}">`}`;
-    const [bg, pic, num] = root.querySelectorAll("img");
-    const view = () => ({ w: innerWidth, h: innerHeight });
+.tt-ny.tt-ny-off{opacity:0}</style><img class="tt-ny-bg" alt=""><img class="tt-ny-pic" alt="">`;
+    const [bg, pic] = root.querySelectorAll("img");
+    const view = () => ({ w: root.clientWidth, h: root.clientHeight }); // 눕힌 iPhone Safari는 처음에 화면을 좁게 알렸다가 resize 없이 넓힘: 너비는 100vw로, 크기는 ResizeObserver로 따라감
     const pick = () => { const v = view(), off = a => Math.abs(Math.log(v.w / v.h / (a.w / a.h))); return off(NY_PICS[0]) <= off(NY_PICS[1]) ? NY_PICS[0] : NY_PICS[1]; }; // 화면 비율에 더 가까운 그림
     let art = null, timer = 0, done = false;
     const place = () => {
       if (!art) return;
-      const v = view(), r = fitArt(v, art, v.h > 500 ? 68 : 0); // 68: iPad 시계 줄(tt.css --tt-sys)
-      pic.style.cssText = `left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px`;
-      if (num) num.style.cssText = `left:${r.x + (art.num[0] - art.num[2] / 2) * r.w}px;top:${r.y + art.num[1] * r.h}px;width:${art.num[2] * r.w}px;height:auto`;
+      const v = view(), r = fitArt(v, art, v.h > 500 ? 68 : 14); // 68: iPad 시계 줄(tt.css --tt-sys), 14: 눕힌 휴대폰에서 2027 위 여유
+      const box = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px;`;
+      // 그림을 줄여 빈 곳이 생기면: 뒤에 같은 그림을 그쪽으로만 늘려 흐리게 깔고(지평선이 이어짐), 앞 그림의 가장자리를 녹임
+      const side = r.x > 0 ? "right" : r.y > 0 || r.y + r.h < v.h ? "bottom" : "", mask = `linear-gradient(to ${side},transparent,#000 6%,#000 94%,transparent)`;
+      const x = Math.min(0, r.x), y = Math.min(0, r.y);
+      bg.style.cssText = box(x - 40, y - 40, Math.max(v.w, r.x + r.w) - x + 80, Math.max(v.h, r.y + r.h) - y + 80);
+      pic.style.cssText = box(r.x, r.y, r.w, r.h) + (side && `-webkit-mask-image:${mask};mask-image:${mask}`);
     };
     const get = src => new Promise((ok, no) => { const i = new Image(); i.onload = ok; i.onerror = no; i.fetchPriority = "high"; i.src = NY_ART + src; });
     const use = a => { art = a; bg.src = pic.src = NY_ART + a.src; place(); };
     // 돌리면 그 모양의 그림을 받은 뒤에 바꿈. 그동안은 지금 그림을 줄여서 보임
     const turn = () => { place(); const a = pick(); if (art && a !== art) get(a.src).then(() => { if (!done && a === pick()) use(a); }, () => {}); };
+    const ro = new ResizeObserver(turn);
     // 누름이 뒤의 앱으로 가지 않게 맨 먼저 받아 삼킴. 사라지는 동안에도(손을 뗀 뒤 늦게 오는 click까지)
     const EV = ["pointerdown", "pointerup", "mousedown", "mouseup", "touchstart", "touchend", "click", "dblclick", "contextmenu", "keydown", "keyup"];
     const eat = e => {
@@ -466,7 +469,7 @@
       e.stopImmediatePropagation(); if (e.cancelable && !/^touch/.test(e.type)) e.preventDefault();
       if (e.type === "pointerup" || e.type === "click" || e.type === "keydown") end();
     };
-    const gone = () => { root.remove(); EV.forEach(t => removeEventListener(t, eat, true)); removeEventListener("resize", turn); };
+    const gone = () => { root.remove(); EV.forEach(t => removeEventListener(t, eat, true)); ro.disconnect(); };
     function end(quick) {
       if (done) return;
       done = true; clearTimeout(timer); removeEventListener("tt:pause", drop);
@@ -476,11 +479,11 @@
     }
     const drop = () => end(true); // 그림이 없거나 늦음, 쉬는 시간 덮개가 뜸
     EV.forEach(t => addEventListener(t, eat, { capture: true, passive: false }));
-    addEventListener("resize", turn); addEventListener("tt:pause", drop);
-    document.documentElement.append(root);
+    addEventListener("tt:pause", drop);
+    document.documentElement.append(root); ro.observe(root);
     timer = setTimeout(() => { timer = setTimeout(drop, 50); }, NY_WAIT); // 한 번 더: 앱 준비로 화면이 멈췄다 풀릴 때 이미 받은 그림을 놓치지 않게
     const a = pick();
-    Promise.all([a.src, NY_NUM].filter(Boolean).map(get)).then(() => {
+    get(a.src).then(() => {
       if (done) return;
       clearTimeout(timer); use(a); turn();
       if (still) root.classList.add("tt-ny-on"); else requestAnimationFrame(() => root.classList.add("tt-ny-on"));
