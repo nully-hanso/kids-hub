@@ -38,7 +38,7 @@
     const user = { id: "00000000-0000-4000-8000-000000000001", user_metadata: {} };
     let session = kind === "login" ? null : { user };
     let rows = kind === "empty" ? [] : [
-      { id: "m1", name: "하늘", kind: "child", daily_minutes: 40, picture: "fox", sort: 0 },
+      { id: "m1", name: "아이", kind: "child", daily_minutes: 40, picture: "fox", sort: 0 },
       { id: "m2", name: "엄마", kind: "parent", daily_minutes: null, picture: "rabbit", sort: 1 },
       { id: "m3", name: "아빠", kind: "parent", daily_minutes: null, picture: "bear", sort: 2 },
     ];

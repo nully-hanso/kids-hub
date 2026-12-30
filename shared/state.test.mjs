@@ -110,12 +110,12 @@ eq(clean("globe", { "hg-quiz": "a", "hg.cards.v1": "b", "hg-quiz~test": "c", "ch
 
 // 6. 백업 가져오기: 체스는 고른 체스 안 프로필 하나만, 이름은 틈틈의 세계 이름
 const chess = { app: "chess", data: {
-  "chess.profiles": J([{ id: "p1", name: "나", emoji: "" }, { id: "k9", name: "한결", emoji: "🦊" }]), "chess.current": J("p1"),
+  "chess.profiles": J([{ id: "p1", name: "나", emoji: "" }, { id: "k9", name: "아이1", emoji: "🦊" }]), "chess.current": J("p1"),
   "chess.mute": "true", "chess.u.p1.path": "[1]", "chess.u.k9.path": "[9]", "chess.u.k9.badges": "[]", "hg-quiz": "{}" } };
-eq(chessPeople(chess.data).map(p => p.name), ["나", "한결"]);
-const r = fromBackup(chess, { name: "한결이", chessId: "k9" });
+eq(chessPeople(chess.data).map(p => p.name), ["나", "아이1"]);
+const r = fromBackup(chess, { name: "아이하나", chessId: "k9" });
 eq(Object.keys(r.data).sort(), ["chess.current", "chess.mute", "chess.profiles", "chess.u.k9.badges", "chess.u.k9.path"]);
-eq(JSON.parse(r.data["chess.profiles"]), [{ id: "k9", name: "한결이", emoji: "🦊" }]);
+eq(JSON.parse(r.data["chess.profiles"]), [{ id: "k9", name: "아이하나", emoji: "🦊" }]);
 assert.equal(JSON.parse(r.data["chess.current"]), "k9");
 assert.equal(fromBackup(chess, { chessId: "zz" }), null);
 eq(fromBackup({ app: "english-tv", data: { prog: "1", "chess.mute": "1" } }).data, { prog: "1" });
@@ -124,22 +124,22 @@ assert.equal(fromBackup({ app: "evil", data: { prog: "1" } }), null);
 
 // 7. 한 사람 모든 앱 백업: 저장 → 가져오기가 같은 진도로. 진도와 이름만
 const server = {
-  chess: { data: { "chess.profiles": J([{ id: "k9", name: "한결" }]), "chess.current": J("k9"), "chess.u.k9.path": "[9]" }, at: 1 },
+  chess: { data: { "chess.profiles": J([{ id: "k9", name: "아이1" }]), "chess.current": J("k9"), "chess.u.k9.path": "[9]" }, at: 1 },
   globe: { data: { "hg-quiz": "{\"a\":1}" }, at: 2 }, maze: { data: { "maze-people": "[]" }, at: 3 },
   rhythm: { data: { "teumtak-stars": "12" }, at: 4 }, "english-tv": { data: { prog: "5", basket: "[]" }, at: 5 } };
-const pk = await packAll("한결", async app => server[app] ?? null, Date.UTC(2026, 11, 27));
+const pk = await packAll("아이1", async app => server[app] ?? null, Date.UTC(2026, 11, 27));
 eq(pk.failed, []);
 eq(Object.keys(pk.file).sort(), ["apps", "kind", "name", "savedAt", "v"]);
 assert.equal(pk.file.savedAt, "2026-12-27T00:00:00.000Z");
 const back = unpack(JSON.parse(J(pk.file)));
-eq(back.bad, []); assert.equal(back.name, "한결");
-for (const app in server) eq(fromBackup({ app, data: back.apps[app] }, { name: "한결", chessId: "k9" }).data, server[app].data);
+eq(back.bad, []); assert.equal(back.name, "아이1");
+for (const app in server) eq(fromBackup({ app, data: back.apps[app] }, { name: "아이1", chessId: "k9" }).data, server[app].data);
 // 진도 없는 앱은 빠지고, 못 읽은 앱(undefined)·이상한 서버 줄이 하나라도 있으면 파일을 만들지 않음
-eq(Object.keys((await packAll("하늘", async app => app === "maze" ? server.maze : null, 0)).file.apps), ["maze"]);
-const half = await packAll("한결", async app => app === "globe" ? undefined : server[app], 0);
+eq(Object.keys((await packAll("아이2", async app => app === "maze" ? server.maze : null, 0)).file.apps), ["maze"]);
+const half = await packAll("아이1", async app => app === "globe" ? undefined : server[app], 0);
 eq(half.failed, ["globe"]); assert.equal(half.file, undefined);
-eq((await packAll("한결", async app => { if (app === "maze") throw new Error("net"); return server[app]; }, 0)).failed, ["maze"]);
-eq((await packAll("한결", async app => app === "rhythm" ? { data: { "teumtak-stars": 3 } } : server[app], 0)).failed, ["rhythm"]);
+eq((await packAll("아이1", async app => { if (app === "maze") throw new Error("net"); return server[app]; }, 0)).failed, ["maze"]);
+eq((await packAll("아이1", async app => app === "rhythm" ? { data: { "teumtak-stars": 3 } } : server[app], 0)).failed, ["rhythm"]);
 // 예전 앱 하나짜리 진도백업-*.json도 받음
 const oldFile = unpack({ app: "maze", savedAt: "2026-12-01T00:00:00Z", data: { "maze-people": "[1]", "chess.mute": "1" } });
 eq(oldFile.apps, { maze: { "maze-people": "[1]" } }); eq(oldFile.bad, []); assert.equal(oldFile.name, "");
@@ -156,14 +156,14 @@ eq(Object.keys(mixed.apps), ["maze"]); eq(mixed.bad, ["globe", "evil"]);
   const keys = { chess: "chess.u.k9.path", globe: "hg-quiz", maze: "maze-people", rhythm: "teumtak-stars", "english-tv": "prog" };
   const rows = Object.fromEntries(Object.keys(keys).map(a => [a, { data: fill(keys[a], units[a]) }]));
   for (const a in rows) assert.ok(J(rows[a].data).length <= MAX_APP && J(rows[a].data).length > MAX_APP - 10, a);
-  const full = await packAll("한결", async a => rows[a], 0);
+  const full = await packAll("아이1", async a => rows[a], 0);
   eq(full.failed, []); eq(full.big, []);
   const bytes = Buffer.byteLength(J(full.file));
   assert.ok(bytes > 2e6 * 2 && bytes <= MAX_FILE, `파일 ${bytes} > 한도 ${MAX_FILE}`);
   const again = unpack(JSON.parse(J(full.file)));
   for (const a in rows) assert.ok(J(again.apps[a]).length <= MAX_APP, a); // 가져오기의 앱별 검사도 통과
   // 앱 하나가 한도를 넘으면 가져올 수 없는 파일을 만들지 않고 big으로 알림
-  const over = await packAll("한결", async a => a === "maze" ? { data: { "maze-people": "x".repeat(MAX_APP) } } : rows[a], 0);
+  const over = await packAll("아이1", async a => a === "maze" ? { data: { "maze-people": "x".repeat(MAX_APP) } } : rows[a], 0);
   eq(over.big, ["maze"]); assert.equal(over.file, undefined);
 }
 
@@ -174,28 +174,28 @@ eq(Object.keys(mixed.apps), ["maze"]); eq(mixed.bad, ["globe", "evil"]);
   const get = async a => (log.push("get " + a), a === "chess" ? undefined : db[a]);
   const put = async (a, d) => { log.push("put " + a); if (a === "globe") return 0; db[a] = { data: d }; return 5; };
   const s = new Fake({ "tt.undo": J({ pid: "old" }) });
-  const res = await restoreWith(s, { pid: "A", name: "한결", apps: { maze: { "maze-people": "new" }, rhythm: { "teumtak-stars": "9" }, globe: { "hg-quiz": "g1" }, chess: { "chess.mute": "1" } } }, get, put, 7);
+  const res = await restoreWith(s, { pid: "A", name: "아이1", apps: { maze: { "maze-people": "new" }, rhythm: { "teumtak-stars": "9" }, globe: { "hg-quiz": "g1" }, chess: { "chess.mute": "1" } } }, get, put, 7);
   eq(res, { ok: ["maze", "rhythm"], failed: ["chess", "globe"] });
   assert.ok(log.indexOf("put maze") > log.lastIndexOf("get chess"), "모두 읽은 뒤에 덮음");
-  eq(P(s, "tt.undo"), { pid: "A", name: "한결", at: 7, apps: { maze: { "maze-people": "old" }, rhythm: {} } }); // 못 덮은 globe·못 읽은 chess는 뺌
+  eq(P(s, "tt.undo"), { pid: "A", name: "아이1", at: 7, apps: { maze: { "maze-people": "old" }, rhythm: {} } }); // 못 덮은 globe·못 읽은 chess는 뺌
   // 되돌리기 자료를 못 쓰면(저장 공간 꽉 참) 아무것도 덮지 않고, 그 전 tt.undo도 그대로
   class Full extends Fake { setItem(k, v) { if (k === "tt.undo") throw new Error("QuotaExceededError"); super.setItem(k, v); } }
   class Silent extends Fake { setItem(k, v) { if (k !== "tt.undo") super.setItem(k, v); } } // 오류 없이 안 써짐
   for (const S2 of [Full, Silent]) {
     const s2 = new S2({ "tt.undo": J({ pid: "old" }) }), puts = [];
-    const r2 = await restoreWith(s2, { pid: "A", name: "한결", apps: { maze: { "maze-people": "x" } } }, async () => db.maze, async a => (puts.push(a), 5), 8);
+    const r2 = await restoreWith(s2, { pid: "A", name: "아이1", apps: { maze: { "maze-people": "x" } } }, async () => db.maze, async a => (puts.push(a), 5), 8);
     eq(r2, { ok: [], failed: ["maze"], noUndo: true }); eq(puts, []); eq(P(s2, "tt.undo"), { pid: "old" });
   }
   // 하나도 못 덮으면(서버 오류) 그 전 tt.undo를 잃지 않음. 그 전 것이 없었으면 없는 채로
   const s3 = new Fake({ "tt.undo": J({ pid: "old" }) });
-  eq(await restoreWith(s3, { pid: "A", name: "한결", apps: { maze: {} } }, async () => null, async () => 0, 9), { ok: [], failed: ["maze"] });
+  eq(await restoreWith(s3, { pid: "A", name: "아이1", apps: { maze: {} } }, async () => null, async () => 0, 9), { ok: [], failed: ["maze"] });
   eq(P(s3, "tt.undo"), { pid: "old" });
   const s4 = new Fake();
-  await restoreWith(s4, { pid: "A", name: "한결", apps: { maze: {} } }, async () => null, async () => { throw new Error("net"); }, 9);
+  await restoreWith(s4, { pid: "A", name: "아이1", apps: { maze: {} } }, async () => null, async () => { throw new Error("net"); }, 9);
   assert.equal(s4.getItem("tt.undo"), null);
   // 하나도 못 읽으면 덮지도, tt.undo를 건드리지도 않음
   const s5 = new Fake({ "tt.undo": J({ pid: "old" }) });
-  eq(await restoreWith(s5, { pid: "A", name: "한결", apps: { maze: {} } }, async () => undefined, async () => 5, 9), { ok: [], failed: ["maze"] });
+  eq(await restoreWith(s5, { pid: "A", name: "아이1", apps: { maze: {} } }, async () => undefined, async () => 5, 9), { ok: [], failed: ["maze"] });
   eq(P(s5, "tt.undo"), { pid: "old" });
 }
 

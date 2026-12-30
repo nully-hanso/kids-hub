@@ -535,7 +535,7 @@
   }
   if (MOCK && !profile()) {
     write("tt.profile", MOCK === "parent" ? { id: "m2", name: "엄마", kind: "parent", daily_minutes: null, picture: "rabbit" }
-      : { id: "m1", name: "하늘", kind: "child", daily_minutes: 40, picture: "fox" });
+      : { id: "m1", name: "아이", kind: "child", daily_minutes: 40, picture: "fox" });
     try { sessionStorage.setItem("tt.picked", "1"); } catch {}
   }
 
